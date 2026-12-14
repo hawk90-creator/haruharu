@@ -679,10 +679,11 @@ function saveDay(d,items){
   if(clean.length) schedules[key]=clean; else delete schedules[key];
   store.set("sch_cache",schedules);
   if(coll && syncMode!=="local") writeDay(key);
+  else if(gs.on){ gs.edited[key]=Date.now(); gsWrite(key); }
   refreshViews(key);
 }
 function startSync(){
-  if(!window.claude||!window.claude.use){ setSync("local","이 기기에만 저장"); return; }
+  if(!window.claude||!window.claude.use){ gsStart(); return; }
   const timer=setTimeout(()=>{ if(syncMode==="wait") setSync("wait","연결이 늦어지고 있습니다"); },10000);
   window.claude.use("db").then(db=>{
     if(!db){ clearTimeout(timer); setSync("local","이 기기에만 저장"); return; }
@@ -697,6 +698,75 @@ function startSync(){
       if(changed) refreshViews();
     },()=>{ clearTimeout(timer); setSync("local","동기화 끊김 · 이 기기에만 저장"); });
   }).catch(()=>{ clearTimeout(timer); setSync("local","이 기기에만 저장"); });
+}
+/* ===================== 구글 시트 연동 (GitHub 버전) ===================== */
+const GS_URL="https://script.google.com/macros/s/AKfycbwKLRL1RvXM9b5IlbDwUALrUfUHBbnUfmrTdtu7ByOneMntk7qDHyD1wVx82x0Cet9ClQ/exec";
+const gs={on:false,key:store.get("gs_key",""),writing:{},pending:{},edited:{},timer:null,pulling:false};
+async function gsCall(body){
+  const r=await fetch(GS_URL,{method:"POST",body:JSON.stringify(Object.assign({key:gs.key},body)),redirect:"follow"});
+  if(!r.ok) throw new Error("http "+r.status);
+  return r.json();
+}
+function gsAskKey(msg){
+  const v=window.prompt((msg?msg+"\n\n":"")+"컴퓨터·휴대폰 일정 연동 비밀번호를 입력하세요.\n(취소하면 이 기기에만 저장됩니다)","");
+  if(v===null||!v.trim()){ setSync("local","이 기기에만 저장"); return false; }
+  gs.key=v.trim(); store.set("gs_key",gs.key); return true;
+}
+function gsStart(){
+  if(!GS_URL||GS_URL.indexOf("http")!==0){ setSync("local","이 기기에만 저장"); return; }
+  if(!gs.key && !gsAskKey()) return;
+  setSync("wait","구글 시트 연결 중…");
+  gsPull(true);
+}
+async function gsPull(first){
+  if(gs.pulling) return; gs.pulling=true;
+  const started=Date.now();
+  try{
+    const res=await gsCall({action:"get"});
+    if(!res||!res.ok){
+      if(res&&res.error==="key"){ gs.on=false; store.set("gs_key",""); gs.key=""; if(gsAskKey("비밀번호가 맞지 않습니다.")){ gs.pulling=false; return gsPull(true); } }
+      else setSync("wait","연결 오류 · 다시 시도 중");
+      return;
+    }
+    const remote={};
+    for(const k in (res.data||{})){ if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(res.data[k])){ const it=res.data[k].map(x=>String(x).trim()).filter(Boolean); if(it.length) remote[k]=it; } }
+    if(first && !store.get("gs_migrated",false)){
+      const days=Object.keys(schedules).filter(k=>!remote[k]&&(schedules[k]||[]).length).map(k=>({date:k,items:schedules[k]}));
+      if(days.length){ try{ await gsCall({days}); days.forEach(d=>remote[d.date]=d.items); }catch(e){} }
+      store.set("gs_migrated",true);
+    }
+    for(const k in gs.edited){ if(gs.writing[k]||gs.edited[k]>=started){ if(schedules[k]) remote[k]=schedules[k]; else delete remote[k]; } }
+    const changed=JSON.stringify(remote)!==JSON.stringify(schedules);
+    schedules=remote; store.set("sch_cache",schedules);
+    gs.on=true; setSync("ok","구글 시트와 동기화됨");
+    if(changed) refreshViews();
+  }catch(e){
+    setSync("wait","연결이 끊겼습니다 · 다시 시도 중");
+  }finally{
+    gs.pulling=false;
+    if(first && !gs.timer){
+      gs.timer=setInterval(()=>{ if(!document.hidden) gsPull(); },20000);
+      document.addEventListener("visibilitychange",()=>{ if(!document.hidden) gsPull(); });
+      window.addEventListener("focus",()=>gsPull());
+    }
+  }
+}
+async function gsWrite(key){
+  if(gs.writing[key]){ gs.pending[key]=true; return; }
+  gs.writing[key]=true;
+  try{
+    do{
+      gs.pending[key]=false;
+      const res=await gsCall({days:[{date:key,items:(schedules[key]||[]).filter(Boolean)}]});
+      if(!res||!res.ok) throw new Error((res&&res.error)||"fail");
+    }while(gs.pending[key]);
+    gs.writing[key]=false;
+    if(syncMode!=="ok") setSync("ok","구글 시트와 동기화됨");
+  }catch(e){
+    gs.writing[key]=false;
+    setSync("wait","저장 실패 · 다시 시도 중");
+    setTimeout(()=>gsWrite(key),5000);
+  }
 }
 function offerMigration(){
   if(offerMigration.done) return; offerMigration.done=true;
