@@ -45,7 +45,7 @@ button{cursor:pointer}
 
 <!-- ===================== 데스크탑 ===================== -->
 <style>
-#dv{height:100vh;display:flex;flex-direction:column;padding:0 6px 6px 0}
+#dv{height:100vh;display:flex;flex-direction:column;padding:0 6px 6px 0;overflow:hidden;box-sizing:border-box}
 #dv .top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;min-height:44px;padding:4px 10px;background:var(--glass2);border-bottom:1px solid var(--line);
   -webkit-app-region:drag;app-region:drag}
 #dv .top button,#dv .top input,#dv .top label{-webkit-app-region:no-drag;app-region:no-drag}
@@ -55,7 +55,9 @@ button{cursor:pointer}
 #dv .top .c{font-size:15px}
 .alpha{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
 .alpha input{width:90px;accent-color:#9cc8ff}
-#dgrid{flex:1;display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));margin-top:4px}
+#dgrid{flex:1;min-height:0;display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));margin-top:4px}
+.dc{min-height:0}
+.dc ol li.more{font-size:11.5px;opacity:.75;cursor:pointer;list-style:none}
 #dgrid .wh{text-align:center;font-size:13px;padding:3px 0;background:var(--glass2);border:1px solid var(--line);border-left:0}
 #dgrid .wh.sun{color:#ffb3aa}#dgrid .wh.sat{color:var(--sat)}
 #dgrid .wk{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);background:var(--glass2);border:1px solid var(--line);border-top:0;margin-left:6px}
@@ -158,6 +160,13 @@ button{cursor:pointer}
 .ri-more{font:inherit;font-size:13px;border-radius:8px;padding:5px 12px;min-height:34px;cursor:pointer}
 .ri-q{padding:6px 0 8px}
 .ri-q p{font-size:15.5px;font-weight:600;line-height:1.55}
+.ri-cvt{font-size:13px;opacity:.75;margin:0 0 6px}
+.ri-en{display:grid;grid-template-columns:20px 1fr;gap:1px 6px;padding:4px 0}
+.ri-en>b{opacity:.55;font-size:13px;padding-top:2px}
+.ri-en>span{font-size:15.5px;font-weight:600;line-height:1.45}
+.ri-en>small{grid-column:2}
+.ri-vs{font-size:16px;line-height:1.7;font-weight:600}
+
 .ri-by{font-size:12.5px;opacity:.8}
 .ri-i{padding:6px 0 10px}
 .ri-ih{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -874,10 +883,55 @@ function renderMsgPanel(box,d){
 }
 /* ===================== 풍성한 오늘의 글 ===================== */
 let infoOff=0, infoKey="";
+const CONVOS=[
+ {t:"아침 인사",k:"How was your weekend?",d:[["A","Good morning! How was your weekend?","좋은 아침이에요! 주말 잘 보냈어요?"],["B","It was great. I went hiking with my family.","좋았어요. 가족과 등산 갔어요."],["A","Sounds fun! Ready for a new week?","재미있었겠네요! 새로운 한 주 준비됐어요?"]],tip:"월요일 아침 첫인사로 딱 좋은 말입니다."},
+ {t:"도움 청하기",k:"Could you give me a hand?",d:[["A","Could you give me a hand with these boxes?","이 상자들 옮기는 것 좀 도와줄래요?"],["B","Sure, no problem.","그럼요, 문제없어요."],["A","Thanks a lot. I really appreciate it.","정말 고마워요. 큰 도움이 됐어요."]],tip:"give me a hand = 도와주다. 부탁할 때 부드럽게 쓰는 표현입니다."},
+ {t:"칭찬하기",k:"You did a great job!",d:[["A","You did a great job on your presentation!","발표 정말 잘했어요!"],["B","Really? I was so nervous.","정말요? 너무 떨렸어요."],["A","It didn't show at all. I'm proud of you.","전혀 티 안 났어요. 자랑스러워요."]],tip:"아이들에게 그대로 써도 좋은 칭찬입니다."},
+ {t:"늦었을 때",k:"Sorry I'm late.",d:[["A","Sorry I'm late. The traffic was terrible.","늦어서 미안해요. 차가 너무 막혔어요."],["B","That's okay. We just started.","괜찮아요. 방금 시작했어요."],["A","Thanks for waiting.","기다려 줘서 고마워요."]],tip:"사과 뒤에 이유를 짧게 덧붙이면 자연스럽습니다."},
+ {t:"날씨 이야기",k:"It's freezing today!",d:[["A","It's freezing today!","오늘 정말 춥네요!"],["B","I know. Don't forget your gloves.","그러게요. 장갑 잊지 마세요."],["A","Good idea. Stay warm!","좋은 생각이에요. 따뜻하게 지내요!"]],tip:"freezing은 '얼 것처럼 추운'이라는 뜻입니다."},
+ {t:"점심 약속",k:"Do you want to grab lunch?",d:[["A","Do you want to grab lunch together?","같이 점심 먹을래요?"],["B","I'd love to. What do you feel like?","좋아요. 뭐 먹고 싶어요?"],["A","How about some noodles?","국수 어때요?"]],tip:"grab lunch = 가볍게 점심을 먹다."},
+ {t:"안부 묻기",k:"How are you holding up?",d:[["A","You look tired. How are you holding up?","피곤해 보여요. 잘 버티고 있어요?"],["B","It's been a busy week, but I'm okay.","바쁜 한 주였지만 괜찮아요."],["A","Let me know if you need anything.","필요한 거 있으면 말해요."]],tip:"힘든 시기를 보내는 동료에게 건네는 따뜻한 말입니다."},
+ {t:"다시 말해 달라고 할 때",k:"Could you say that again?",d:[["A","Sorry, could you say that again?","죄송한데, 다시 한번 말해 줄래요?"],["B","Sure. The meeting is at three.","그럼요. 회의는 3시예요."],["A","Got it. Thank you.","알겠어요. 고마워요."]],tip:"못 알아들었을 때 당황하지 말고 이렇게 물어보세요."},
+ {t:"수업 시작",k:"Let's get started.",d:[["A","Good morning, everyone. Let's get started.","여러분, 좋은 아침이에요. 시작해 볼까요?"],["B","Good morning!","안녕하세요!"],["A","Please open your books to page ten.","책 10쪽을 펴 주세요."]],tip:"수업이나 회의를 시작할 때 쓰는 기본 표현입니다."},
+ {t:"격려하기",k:"Don't give up!",d:[["A","This math problem is too hard.","이 수학 문제 너무 어려워요."],["B","Don't give up! Let's try it step by step.","포기하지 마! 한 단계씩 해 보자."],["A","Okay, I'll try again.","네, 다시 해 볼게요."]],tip:"step by step = 한 단계씩, 차근차근."},
+ {t:"감사 인사",k:"Thank you for everything.",d:[["A","Thank you for everything you did this year.","올해 해 주신 모든 일에 감사드려요."],["B","It was my pleasure.","제가 기뻤는걸요."],["A","We couldn't have done it without you.","당신 없이는 해내지 못했을 거예요."]],tip:"학년 말이나 행사가 끝난 뒤 쓰기 좋습니다."},
+ {t:"길 묻기",k:"Where is the library?",d:[["A","Excuse me, where is the library?","실례합니다, 도서관이 어디예요?"],["B","Go straight and turn left at the end of the hall.","쭉 가서 복도 끝에서 왼쪽으로 도세요."],["A","Thank you so much!","정말 고마워요!"]],tip:"학교에 온 원어민 손님을 안내할 때 써 보세요."},
+ {t:"아플 때",k:"I don't feel well.",d:[["A","I don't feel well. I have a headache.","몸이 안 좋아요. 머리가 아파요."],["B","You should go to the nurse's office.","보건실에 가 보렴."],["A","Okay, thank you.","네, 고맙습니다."]],tip:"nurse's office = 보건실."},
+ {t:"축하하기",k:"Congratulations!",d:[["A","I heard you won the contest. Congratulations!","대회에서 상 받았다며? 축하해!"],["B","Thank you! I practiced really hard.","고마워요! 정말 열심히 연습했어요."],["A","You deserve it.","받을 만해."]],tip:"You deserve it = 그럴 자격이 있어, 받을 만해."},
+ {t:"계획 묻기",k:"What are you up to this weekend?",d:[["A","What are you up to this weekend?","이번 주말에 뭐 해요?"],["B","Nothing special. Maybe I'll read a book.","별거 없어요. 책이나 읽을까 해요."],["A","That sounds relaxing.","편안하겠네요."]],tip:"be up to = (무엇을) 하려고 하다. 친근한 표현입니다."},
+ {t:"의견 묻기",k:"What do you think?",d:[["A","I think we should change the schedule. What do you think?","일정을 바꾸는 게 좋겠어요. 어떻게 생각해요?"],["B","I agree with you.","저도 같은 생각이에요."],["A","Great, let's do that.","좋아요, 그렇게 해요."]],tip:"회의에서 의견을 나눌 때 기본이 되는 표현입니다."},
+ {t:"사과 받아 주기",k:"No worries.",d:[["A","I'm sorry I forgot to call you back.","다시 전화한다는 걸 잊어서 미안해요."],["B","No worries. It happens.","괜찮아요. 그럴 수도 있죠."],["A","Thanks for understanding.","이해해 줘서 고마워요."]],tip:"No worries = 걱정 마, 괜찮아."},
+ {t:"자기소개",k:"Nice to meet you.",d:[["A","Hi, I'm the new English teacher. Nice to meet you.","안녕하세요, 새로 온 영어 교사예요. 만나서 반가워요."],["B","Nice to meet you, too. Welcome to our school!","저도 반가워요. 우리 학교에 오신 걸 환영해요!"],["A","Thank you. I'm excited to be here.","고마워요. 여기 오게 되어 설레요."]],tip:"새 학기 첫 만남에 쓰는 인사입니다."},
+ {t:"줄 서기",k:"Please line up.",d:[["A","Everyone, please line up quietly.","모두 조용히 줄을 서 주세요."],["B","Can I stand at the front?","제가 앞에 서도 돼요?"],["A","Let's take turns. You can be first next time.","순서대로 하자. 다음엔 네가 먼저야."]],tip:"take turns = 돌아가며 하다, 차례를 지키다."},
+ {t:"물건 빌리기",k:"Can I borrow your pen?",d:[["A","Can I borrow your pen for a second?","펜 잠깐 빌려도 될까요?"],["B","Of course. Here you go.","물론이죠. 여기요."],["A","Thanks. I'll give it right back.","고마워요. 금방 돌려줄게요."]],tip:"Here you go = (물건을 건네며) 여기 있어요."},
+ {t:"전화 받기",k:"May I ask who's calling?",d:[["A","Hello, this is Seoksan Elementary School.","여보세요, 석산초등학교입니다."],["B","Hi, I'd like to speak to the principal.","안녕하세요, 교장 선생님과 통화하고 싶어요."],["A","May I ask who's calling?","실례지만 누구신지 여쭤봐도 될까요?"]],tip:"전화를 받을 때 정중하게 상대를 묻는 표현입니다."},
+ {t:"시간 약속",k:"Does three o'clock work for you?",d:[["A","Let's meet after school. Does three o'clock work for you?","방과 후에 만나요. 3시 괜찮아요?"],["B","Three works for me.","3시 좋아요."],["A","Great. See you then.","좋아요. 그때 봐요."]],tip:"Does ~ work for you? = ~ 괜찮으세요?"},
+ {t:"걱정 덜어 주기",k:"Take your time.",d:[["A","I'm sorry, I'm still working on it.","죄송해요, 아직 하고 있어요."],["B","That's fine. Take your time.","괜찮아요. 천천히 해요."],["A","Thank you for being patient.","기다려 줘서 고마워요."]],tip:"아이들이 서두를 때 마음을 놓게 해 주는 말입니다."},
+ {t:"급식 시간",k:"Enjoy your meal!",d:[["A","Lunch is ready. Enjoy your meal!","점심 준비됐어요. 맛있게 드세요!"],["B","It smells delicious.","냄새가 정말 좋아요."],["A","Don't forget to eat your vegetables.","채소도 꼭 먹으렴."]],tip:"우리말 '맛있게 드세요'에 해당하는 표현입니다."},
+ {t:"동의하지 않을 때",k:"I see your point, but…",d:[["A","I think we should cancel the field trip.","현장학습을 취소해야 할 것 같아요."],["B","I see your point, but the kids are looking forward to it.","무슨 말인지 알지만, 아이들이 많이 기다리고 있어요."],["A","That's true. Let's think about it more.","그렇네요. 좀 더 생각해 봐요."]],tip:"상대 의견을 존중하며 반대할 때 씁니다."},
+ {t:"퇴근 인사",k:"See you tomorrow!",d:[["A","I'm heading home now. See you tomorrow!","이제 퇴근할게요. 내일 봐요!"],["B","Have a good evening!","좋은 저녁 보내요!"],["A","You too. Don't work too late.","당신도요. 너무 늦게까지 일하지 마요."]],tip:"head home = 집으로 향하다."},
+ {t:"기분 묻기",k:"What's wrong?",d:[["A","You look sad. What's wrong?","슬퍼 보이네. 무슨 일 있니?"],["B","I had a fight with my friend.","친구랑 싸웠어요."],["A","Do you want to talk about it?","그 이야기 해 볼래?"]],tip:"아이의 마음을 열어 주는 질문입니다."},
+ {t:"고마움에 답하기",k:"You're welcome.",d:[["A","Thank you for helping me today.","오늘 도와줘서 고마워요."],["B","You're welcome. Anytime!","천만에요. 언제든지요!"],["A","I owe you one.","신세 졌어요."]],tip:"I owe you one = 신세 졌어, 다음에 갚을게."},
+ {t:"확인하기",k:"Are you sure?",d:[["A","The meeting is canceled today.","오늘 회의 취소됐대요."],["B","Are you sure? I didn't get a message.","확실해요? 저는 연락을 못 받았어요."],["A","Let me double-check.","다시 한번 확인해 볼게요."]],tip:"double-check = 다시 확인하다."},
+ {t:"주말 인사",k:"Have a nice weekend!",d:[["A","It's finally Friday!","드디어 금요일이네요!"],["B","Yes! Have a nice weekend!","네! 좋은 주말 보내세요!"],["A","You too. Get some rest.","당신도요. 푹 쉬어요."]],tip:"금요일 오후 인사로 그대로 써 보세요."},
+ {t:"새해 인사",k:"Happy New Year!",d:[["A","Happy New Year!","새해 복 많이 받으세요!"],["B","Happy New Year to you, too!","당신도 새해 복 많이 받으세요!"],["A","I hope this year brings you lots of joy.","올해 기쁜 일이 가득하길 바라요."]],tip:"연말연시에 쓰는 인사입니다."}
+];
+const VERSES=[
+ {v:"무슨 일을 하든지 마음을 다하여 주께 하듯하고 사람에게 하듯하지 말라",r:"골로새서 3:23",n:"작은 일도 마음을 다할 때 빛이 납니다."},
+ {v:"마땅히 행할 길을 아이에게 가르치라 그리하면 늙어도 그것을 떠나지 아니하리라",r:"잠언 22:6",n:"오늘 가르친 한 가지가 아이의 평생 길이 됩니다."},
+ {v:"내 사랑하는 형제들아 너희가 알거니와 사람마다 듣기는 속히 하고 말하기는 더디 하며 성내기도 더디 하라",r:"야고보서 1:19",n:"먼저 듣는 선생님 곁에서 아이들은 마음을 엽니다."},
+ {v:"서로 인자하게 하며 불쌍히 여기며 서로 용서하기를 하나님이 그리스도 안에서 너희를 용서하심과 같이 하라",r:"에베소서 4:32",n:"서로 너그러운 교무실이 아이들에게도 본이 됩니다."},
+ {v:"천하에 범사가 기한이 있고 모든 목적이 이룰 때가 있나니",r:"전도서 3:1",n:"아이마다 자라는 때가 다릅니다. 조급해하지 말아요."},
+ {v:"무릇 지킬만한 것보다 더욱 네 마음을 지키라 생명의 근원이 이에서 남이니라",r:"잠언 4:23",n:"바쁜 날일수록 내 마음을 먼저 돌봅시다."},
+ {v:"철이 철을 날카롭게 하는 것 같이 사람이 그 친구의 얼굴을 빛나게 하느니라",r:"잠언 27:17",n:"동료와 나누는 대화가 서로를 더 좋은 교사로 만듭니다."},
+ {v:"사람아 주께서 선한 것이 무엇임을 네게 보이셨나니 여호와께서 네게 구하시는 것이 오직 공의를 행하며 인자를 사랑하며 겸손히 네 하나님과 함께 행하는 것이 아니냐",r:"미가 6:8",n:"공정하고, 따뜻하고, 겸손하게. 교육의 길이기도 합니다."},
+ {v:"두려워 말라 내가 너와 함께 함이니라 놀라지 말라 나는 네 하나님이 됨이니라 내가 너를 굳세게 하리라 참으로 너를 도와주리라 참으로 나의 의로운 오른손으로 너를 붙들리라",r:"이사야 41:10",n:"힘든 날, 혼자가 아니라는 위로를 나눕니다."}
+];
 function richInfo(d){
   const k=keyOf(d); if(k!==infoKey){ infoKey=k; infoOff=0; }
   const o=infoOff, dn=dayNum(d), md=pad(d.getMonth()+1)+"-"+pad(d.getDate());
   const quotes=[0,1,2].map(j=>pick(QUOTES,dn*7+o*3+j));
+  const cv=pick(CONVOS,dn+o), vs=pick(VERSES,dn*2+o);
   const idioms=[pick(IDIOMS,dn*3+11+o*2),pick(IDIOMS,dn*3+12+o*2)];
   const provs=[pick(PROVERBS,dn*5+3+o*2),pick(PROVERBS,dn*5+4+o*2)];
   const evs=HISTORY[md]||[];
@@ -894,6 +948,8 @@ function richInfo(d){
   <div class="ri-meta">${lu?`🌙 음력 ${esc(lu.replace(".","월 "))}일`:""}${lu&&termTxt?" · ":""}${termTxt}</div>
   <div class="ri-more-row"><button type="button" class="ri-more" data-ri-more>다른 글 보기</button></div>
   <section><h4>📖 좋은 말</h4>${quotes.map(q=>`<div class="ri-q"><p>“${esc(q.t)}”</p>${q.b?`<span class="ri-by">— ${esc(q.b)}</span>`:""}${q.n?`<small>${esc(q.n)}</small>`:""}</div>`).join("")}</section>
+  <section><h4>🗣 오늘의 영어 회화</h4><div class="ri-cvt">${esc(cv.t)}</div>${cv.d.map(l=>`<div class="ri-en"><b>${esc(l[0])}</b><span>${esc(l[1])}</span><small>${esc(l[2])}</small></div>`).join("")}<div class="ri-o">💡 핵심 표현 <b>${esc(cv.k)}</b> · ${esc(cv.tip)}</div></section>
+  <section><h4>✝️ 오늘의 성경 말씀</h4><div class="ri-q"><p class="ri-vs">“${esc(vs.v)}”</p><span class="ri-by">— ${esc(vs.r)} (개역한글)</span><small>${esc(vs.n)}</small></div></section>
   <section><h4>🀄 사자성어</h4>${idioms.map(i=>`<div class="ri-i"><div class="ri-ih"><b>${esc(i.k)}</b><em>${esc(i.h)}</em></div><p>${esc(i.m)}</p>${i.o?`<div class="ri-o">📜 유래 · ${esc(i.o)}</div>`:""}<small>${esc(i.a)}</small></div>`).join("")}</section>
   <section><h4>📚 오늘의 우화·동화</h4><div class="ri-f"><div class="ri-ih"><b>${esc(fb.t)}</b><span class="ri-by">${esc(fb.src)}</span></div><p>${esc(fb.s)}</p><div class="ri-o">💡 ${esc(fb.l)}</div></div></section>
   <section><h4>💬 속담·격언</h4>${provs.map(p=>`<div class="ri-p"><b>${esc(p.t)}</b><small>${esc(p.n)}</small></div>`).join("")}</section>
@@ -949,8 +1005,20 @@ function renderDesktop(){
     h+=`<div class="${cls}" data-k="${keyOf(d)}" role="gridcell" tabindex="${+d===+sel?0:-1}" aria-label="${esc(dayLabel(d))}">${dCellInner(d)}</div>`;
   });
   g.innerHTML=h;
+  requestAnimationFrame(()=>fitCells());
 }
-function patchDesktopCell(key){ const c=document.querySelector(`#dgrid .dc[data-k="${key}"]`); if(c) c.innerHTML=dCellInner(fromKey(key)); }
+function fitCells(root){
+  (root||document).querySelectorAll("#dgrid .dc ol").forEach(ol=>{
+    ol.querySelectorAll("li.more").forEach(x=>x.remove());
+    const lis=[...ol.children]; lis.forEach(li=>li.hidden=false);
+    if(!ol.clientHeight||ol.scrollHeight<=ol.clientHeight+1) return;
+    let n=0; const m=document.createElement("li"); m.className="more";
+    for(let i=lis.length-1;i>=0;i--){ lis[i].hidden=true; n++; m.textContent=`… 외 ${n}건`; if(!m.parentNode) ol.appendChild(m); if(ol.scrollHeight<=ol.clientHeight+1) break; }
+  });
+}
+let fitT=null; window.addEventListener("resize",()=>{ clearTimeout(fitT); fitT=setTimeout(()=>fitCells(),120); });
+
+function patchDesktopCell(key){ const c=document.querySelector(`#dgrid .dc[data-k="${key}"]`); if(c){ c.innerHTML=dCellInner(fromKey(key)); fitCells(c); } }
 function selectDesktop(d,focus){
   const prev=document.querySelector("#dgrid .dc.sel"); if(prev){ prev.classList.remove("sel"); prev.tabIndex=-1; }
   sel=new Date(d);
