@@ -1012,8 +1012,7 @@ function fitCells(root){
     ol.querySelectorAll("li.more").forEach(x=>x.remove());
     const lis=[...ol.children]; lis.forEach(li=>li.hidden=false);
     if(!ol.clientHeight||ol.scrollHeight<=ol.clientHeight+1) return;
-    let n=0; const m=document.createElement("li"); m.className="more";
-    for(let i=lis.length-1;i>=0;i--){ lis[i].hidden=true; n++; m.textContent=`… 외 ${n}건`; if(!m.parentNode) ol.appendChild(m); if(ol.scrollHeight<=ol.clientHeight+1) break; }
+    for(let i=lis.length-1;i>=0;i--){ lis[i].hidden=true; if(ol.scrollHeight<=ol.clientHeight+1) break; }
   });
 }
 let fitT=null; window.addEventListener("resize",()=>{ clearTimeout(fitT); fitT=setTimeout(()=>fitCells(),120); });
