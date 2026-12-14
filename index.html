@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>하루하루를 열심히</title>
 <meta name="claude:search" content="학교 일정을 적어 두는 달력으로, 데스크탑 화면과 모바일 화면이 같은 일정을 함께 씁니다. 데스크탑은 바탕화면이 비치는 반투명 월간 달력에 주차, 음력, 24절기, 공휴일과 번호 일정이 보이고 날짜를 누르면 큰 창으로 일정을 보고 고칠 수 있으며, PC 앱으로 설치할 수 있습니다. 모바일은 크림색 달력에서 일정을 적고 교직원 아침 메시지를 만들어 복사합니다. 바탕화면 달력 위젯, 학교 일정표라고도 부릅니다.">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b2f36">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="하루하루">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay"]}</script>
 <style>
 :root{
@@ -1119,5 +1124,6 @@ startSync();
 if(window.claude&&window.claude.use) setupDesktop();
 }
 </script>
+<script>if(/github\.io$/.test(location.hostname)&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
 </body>
 </html>
