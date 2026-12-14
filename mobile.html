@@ -196,6 +196,15 @@
   .day .chips{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:3px}
   .day .chip{display:block;font-size:11.5px;line-height:1.35;background:#ebe4d4;color:var(--ink);border-radius:3px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-align:left;font-weight:600}
   .day .chip.done{text-decoration:line-through;opacity:.5;font-weight:400}
+  .day .chip.cl{background:color-mix(in srgb,var(--c) 30%,#fffaf0);border-left:3px solid var(--c);padding-left:3px}
+  .cbtn{width:22px;height:22px;border-radius:50%;flex:none;cursor:pointer;background:var(--c);border:2px solid rgba(128,128,128,.55);padding:0}
+  .cbtn.none{border-style:dashed}
+  .pal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 4px 10px 38px}
+  .pal[hidden]{display:none!important}
+  .pal .pc{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
+  .pal .pc.on{outline:3px solid currentColor;outline-offset:2px}
+  .pal .pc.none{width:auto;height:30px;border-radius:15px;padding:0 10px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;font-size:13px}
+  .chk .pal{border-bottom:1px dashed var(--line)}
   .day .lu{font-size:10.5px;color:var(--sub);white-space:nowrap}
   .day .lu.tm{color:#2f9a4f;font-weight:600}
   .sheetbar{display:none}
@@ -986,16 +995,21 @@ function setSch(d,txt){
   if(t.trim()) schedules[k]=t; else delete schedules[k];
   postSave(k);
 }
+const HH_COLORS=[{e:"🔴",c:"#e5484d",n:"빨강"},{e:"🟠",c:"#f76b15",n:"주황"},{e:"🟡",c:"#d9a400",n:"노랑"},{e:"🟢",c:"#30a46c",n:"초록"},{e:"🔵",c:"#3e63dd",n:"파랑"},{e:"🟣",c:"#8e4ec6",n:"보라"}];
+function splitItem(x){ let s=String(x); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s}; }
+function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t; }
+function palHTML(i,ci){ return `<div class="pal" hidden data-pal="${i}" role="group" aria-label="${i+1}번 일정 색">`+HH_COLORS.map((o,j)=>`<button type="button" class="pc${j===ci?" on":""}" data-set="${i}:${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none${ci<0?" on":""}" data-set="${i}:-1" title="색 없음" aria-label="색 없음">없음</button></div>`; }
+function cbtnHTML(i,ci){ return `<button type="button" class="cbtn${ci<0?" none":""}" data-cl="${i}" style="--c:${ci<0?"transparent":HH_COLORS[ci].c}" title="색 정하기" aria-label="${i+1}번 일정 색 정하기"></button>`; }
 function schCell(d){
   const L=schLines(d); if(!L.length) return "";
-  return `<span class="chips">${L.map(x=>{ const dn=/^✔/.test(x); return `<span class="chip${dn?" done":""}">${esc(x.replace(/^✔\s*/,""))}</span>`; }).join("")}</span>`;
+  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].c}"`:""}>${esc(o.t)}</span>`; }).join("")}</span>`;
 }
 function schBadge(d){ const n=schLines(d).length; return n?`<span class="sdot" title="일정 ${n}건">${n}</span>`:""; }
 function chkRender(box,ta,d,onChange,keepOpen){
   const L=schLines(d);
   if(!L.length){ box.innerHTML=""; ta.hidden=false; return; }
   if(!keepOpen && document.activeElement!==ta) ta.hidden=true;
-  box.innerHTML=L.map((x,i)=>{ const dn=/^✔/.test(x); return `<div class="row"><label class="ck${dn?" done":""}"><input type="checkbox" data-i="${i}" ${dn?"checked":""}><span>${i+1}. ${esc(x.replace(/^✔\s*/,""))}</span></label><button class="btn" type="button" data-mv="${i}">날짜 이동</button><input type="date" hidden data-mvd="${i}" aria-label="${i+1}번 일정을 옮길 날짜"></div>`; }).join("")
+  box.innerHTML=L.map((x,i)=>{ const o=splitItem(x), dn=o.dn; return `<div class="row"><label class="ck${dn?" done":""}"><input type="checkbox" data-i="${i}" ${dn?"checked":""}><span>${i+1}. ${esc(o.t)}</span></label>${cbtnHTML(i,o.ci)}<button class="btn" type="button" data-mv="${i}">날짜 이동</button><input type="date" hidden data-mvd="${i}" aria-label="${i+1}번 일정을 옮길 날짜"></div>${palHTML(i,o.ci)}`; }).join("")
     +`<button class="btn ckedit" type="button">${ta.hidden?"일정 쓰기·고치기":"고치기 닫기"}</button>`;
   box.querySelectorAll("input[data-i]").forEach(cb=>cb.onchange=()=>{
     const cur2=schLines(d), i=+cb.dataset.i, base=cur2[i].replace(/^✔\s*/,"");
@@ -1016,6 +1030,14 @@ function chkRender(box,ta,d,onChange,keepOpen){
     setSch(d,fmt(src)); setSch(to,fmt(dst)); ta.value=fmt(src);
     refreshCell(d); refreshCell(to); onChange&&onChange();
     toast(`${to.getMonth()+1}월 ${to.getDate()}일로 옮겼습니다`);
+    chkRender(box,ta,d,onChange,true);
+  });
+  box.querySelectorAll("[data-cl]").forEach(b=>b.onclick=()=>{ const p=box.querySelector(`[data-pal="${b.dataset.cl}"]`); const open=p.hidden; box.querySelectorAll(".pal").forEach(x=>x.hidden=true); p.hidden=!open; });
+  box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{
+    const [i,ci]=b.dataset.set.split(":").map(Number), cur2=schLines(d); if(!cur2[i]) return;
+    const o=splitItem(cur2[i]); o.ci=ci; cur2[i]=joinItem(o);
+    const text=cur2.map((x,j)=>`${j+1}. ${x}`).join("\n");
+    setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange();
     chkRender(box,ta,d,onChange,true);
   });
   box.querySelector(".ckedit").onclick=()=>{ ta.hidden=!ta.hidden; if(!ta.hidden) ta.focus(); chkRender(box,ta,d,onChange,true); };
