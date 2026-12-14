@@ -201,6 +201,12 @@
   .cbtn.none{border-style:dashed}
   .pal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 4px 10px 38px}
   .pal[hidden]{display:none!important}
+.cbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.cbar .cbl{font-size:12px;opacity:.75;margin-right:2px}
+.cbar .pc{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
+.cbar .pc.none{width:auto;height:26px;border-radius:13px;padding:0 9px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;font-size:12px}
+.cbar:has(+ textarea.hidden),.cbar:has(+ textarea[hidden]){display:none!important}
+
   .pal .pc{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
   .pal .pc.on{outline:3px solid currentColor;outline-offset:2px}
   .pal .pc.none{width:auto;height:30px;border-radius:15px;padding:0 10px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;font-size:13px}
@@ -1006,6 +1012,22 @@ const HH_COLORS=[{e:"🔴",c:"#e5484d",n:"빨강"},{e:"🟠",c:"#f76b15",n:"주�
 function splitItem(x){ let s=String(x); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s}; }
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t; }
 function palHTML(i,ci){ return `<div class="pal" hidden data-pal="${i}" role="group" aria-label="${i+1}번 일정 색">`+HH_COLORS.map((o,j)=>`<button type="button" class="pc${j===ci?" on":""}" data-set="${i}:${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none${ci<0?" on":""}" data-set="${i}:-1" title="색 없음" aria-label="색 없음">없음</button></div>`; }
+function colorLine(line,ci){ const m=line.match(/^(\s*(?:\d{1,2}\s*[.)]\s*)?)(.*)$/); const o=splitItem(m[2]); o.ci=ci; return m[1]+joinItem(o); }
+function colorBarFor(ta){
+  if(!ta||(ta.previousElementSibling&&ta.previousElementSibling.classList.contains("cbar"))) return;
+  const bar=document.createElement("div"); bar.className="cbar"; bar.setAttribute("role","toolbar"); bar.setAttribute("aria-label","커서가 있는 줄의 일정 색");
+  bar.innerHTML=`<span class="cbl">색</span>`+HH_COLORS.map((o,j)=>`<button type="button" class="pc" data-ci="${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none" data-ci="-1" title="색 없음" aria-label="색 없음">없음</button>`;
+  const keep=e=>e.preventDefault(); bar.addEventListener("pointerdown",keep); bar.addEventListener("mousedown",keep);
+  bar.addEventListener("click",e=>{
+    const b=e.target.closest("[data-ci]"); if(!b) return;
+    const ci=+b.dataset.ci, v=ta.value, s=ta.selectionStart, en=ta.selectionEnd;
+    const ls=v.lastIndexOf("\n",s-1)+1; let le=v.indexOf("\n",Math.max(en>s&&v[en-1]==="\n"?en-1:en,s)); if(le<0) le=v.length;
+    const seg=v.slice(ls,le).split("\n").map(l=>(l.trim()?colorLine(l,ci):l)).join("\n");
+    ta.value=v.slice(0,ls)+seg+v.slice(le); const p=ls+seg.length; ta.focus(); ta.setSelectionRange(p,p);
+    ta.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  ta.parentNode.insertBefore(bar,ta);
+}
 function cbtnHTML(i,ci){ return `<button type="button" class="cbtn${ci<0?" none":""}" data-cl="${i}" style="--c:${ci<0?"transparent":HH_COLORS[ci].c}" title="색 정하기" aria-label="${i+1}번 일정 색 정하기"></button>`; }
 function schCell(d){
   const L=schLines(d); if(!L.length) return "";
@@ -1055,7 +1077,7 @@ function refreshCell(d){
   const n=b.querySelector(".id"); if(n) n.insertAdjacentHTML("afterend",schCell(d));
   const t=b.querySelector(".top"); if(t) t.insertAdjacentHTML("beforeend",schBadge(d));
 }
-numberize($("schDay"),()=>{ setSch(cur,$("schDay").value); buildMsg(); });
+numberize($("schDay"),()=>{ setSch(cur,$("schDay").value); buildMsg(); }); colorBarFor($("schDay"));
 $("schDay").addEventListener("blur",()=>chkRender($("schChk"),$("schDay"),cur,()=>buildMsg(),true));
 
 /* ======================= 달력 ======================= */
@@ -1103,7 +1125,7 @@ function renderPreview(){
 `;
   const pr=$("pRich"); const fillRich=()=>{ pr.innerHTML=richInfo(d); bindRich(pr,fillRich); }; fillRich();
   const ps=$("pSch"); ps.value=getSch(d);
-  numberize(ps,()=>{ setSch(d,ps.value); refreshCell(d); });
+  numberize(ps,()=>{ setSch(d,ps.value); refreshCell(d); }); colorBarFor(ps);
   chkRender($("pChk"),ps,d,null);
   ps.addEventListener("blur",()=>chkRender($("pChk"),ps,d,null,true));
   const stepDay=n=>{ const t=new Date(sel); t.setDate(t.getDate()+n); sel=t; calY=t.getFullYear(); calM=t.getMonth(); renderCal(); const b=$(n<0?"pPrev":"pNext"); if(b) b.focus(); };
