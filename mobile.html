@@ -106,6 +106,7 @@
   .chk .ck input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
   .chk .ck.done span{text-decoration:line-through;text-decoration-thickness:2px;color:#9a958b}
   .chk .ckedit{align-self:flex-start;margin-top:6px}
+  .chk .ckdel{align-self:flex-start;margin:6px 6px 0 0;color:#c92a2a;border-color:#eab0b0}
   .chk .row{display:flex;align-items:center;gap:6px;border-bottom:1px dashed var(--line)}
   .chk .row .ck{flex:1;border-bottom:0}
   .chk .row .btn{flex:none;font-size:13px;padding:6px 10px;min-height:40px}
@@ -196,7 +197,7 @@
   .day .chips{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:3px}
   .day .chip{display:block;font-size:11.5px;line-height:1.35;background:#ebe4d4;color:var(--ink);border-radius:3px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-align:left;font-weight:600}
   .day .chip.done{text-decoration:line-through;opacity:.5;font-weight:400}
-  .day .chip.cl{background:color-mix(in srgb,var(--c) 30%,#fffaf0);border-left:3px solid var(--c);padding-left:3px}
+  .day .chip.cl{color:var(--c);font-weight:800}
   .cbtn{width:22px;height:22px;border-radius:50%;flex:none;cursor:pointer;background:var(--c);border:2px solid rgba(128,128,128,.55);padding:0}
   .cbtn.none{border-style:dashed}
   .pal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 4px 10px 38px}
@@ -205,7 +206,14 @@
 .cbar .cbl{font-size:12px;opacity:.75;margin-right:2px}
 .cbar .pc{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
 .cbar .pc.none{width:auto;height:26px;border-radius:13px;padding:0 9px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;font-size:12px}
-.cbar:has(+ textarea.hidden),.cbar:has(+ textarea[hidden]){display:none!important}
+
+.cbar:has(+ .cwrap > textarea.hidden),.cbar:has(+ .cwrap > textarea[hidden]){display:none!important}
+.cwrap{position:relative}
+.cwrap:has(> textarea.hidden),.cwrap:has(> textarea[hidden]){display:none!important}
+.cmirror{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;border-style:solid;border-color:transparent;margin:0}
+.ctx{background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent;caret-color:var(--ctcaret);text-shadow:none!important;position:relative;z-index:1}
+.ctx::placeholder{color:rgba(140,140,140,.85);-webkit-text-fill-color:rgba(140,140,140,.85)}
+.ctx::selection{background:rgba(90,140,255,.35)}
 
   .pal .pc{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
   .pal .pc.on{outline:3px solid currentColor;outline-offset:2px}
@@ -991,7 +999,7 @@ function numberize(ta,onChange){
   ta.addEventListener("keydown",e=>{
     if(e.key!=="Enter"||e.shiftKey||e.isComposing||e.keyCode===229) return;
     e.preventDefault();
-    const pos=ta.selectionStart, before=ta.value.slice(0,pos);
+    const pos=ta.selectionStart, before=(ta._shown?ta._shown():ta.value).slice(0,pos);
     const n=before.split("\n").filter(l=>l.replace(/^\s*\d{1,2}\s*[.)]\s*/,"").trim()).length+1;
     ta.setRangeText("\n"+n+". ",pos,ta.selectionEnd,"end");
     onChange();
@@ -1008,44 +1016,78 @@ function setSch(d,txt){
   if(t.trim()) schedules[k]=t; else delete schedules[k];
   postSave(k);
 }
-const HH_COLORS=[{e:"🔴",c:"#e5484d",n:"빨강"},{e:"🟠",c:"#f76b15",n:"주황"},{e:"🟡",c:"#d9a400",n:"노랑"},{e:"🟢",c:"#30a46c",n:"초록"},{e:"🔵",c:"#3e63dd",n:"파랑"},{e:"🟣",c:"#8e4ec6",n:"보라"}];
+const HH_COLORS=[{e:"🔴",c:"#e5484d",tc:"#e03131",n:"빨강"},{e:"🟠",c:"#f76b15",tc:"#e8590c",n:"주황"},{e:"🟡",c:"#d9a400",tc:"#a67c00",n:"노랑"},{e:"🟢",c:"#30a46c",tc:"#2b8a3e",n:"초록"},{e:"🔵",c:"#3e63dd",tc:"#1c6ed6",n:"파랑"},{e:"🟣",c:"#8e4ec6",tc:"#9c36b5",n:"보라"}];
 function splitItem(x){ let s=String(x); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s}; }
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t; }
 function palHTML(i,ci){ return `<div class="pal" hidden data-pal="${i}" role="group" aria-label="${i+1}번 일정 색">`+HH_COLORS.map((o,j)=>`<button type="button" class="pc${j===ci?" on":""}" data-set="${i}:${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none${ci<0?" on":""}" data-set="${i}:-1" title="색 없음" aria-label="색 없음">없음</button></div>`; }
-function colorLine(line,ci){ const m=line.match(/^(\s*(?:\d{1,2}\s*[.)]\s*)?)(.*)$/); const o=splitItem(m[2]); o.ci=ci; return m[1]+joinItem(o); }
+const TA_DESC=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
+const CT_RE=/^(\s*(?:\d{1,2}\s*[.)]\s*)?)([\s\S]*)$/;
+function ctParse(raw){ const colors=[]; const text=String(raw==null?"":raw).split("\n").map(l=>{ const m=l.match(CT_RE), o=splitItem(m[2]); colors.push(o.ci); return o.ci<0?l:m[1]+(o.dn?"✔ ":"")+o.t; }).join("\n"); return {text,colors}; }
+function ctRealign(a,b,cols){
+  const A=a.split("\n"), B=b.split("\n"); let p=0; while(p<A.length&&p<B.length&&A[p]===B[p]) p++;
+  let s=0; while(s<A.length-p&&s<B.length-p&&A[A.length-1-s]===B[B.length-1-s]) s++;
+  const midA=A.length-p-s, midB=B.length-p-s, mid=[]; for(let i=0;i<midB;i++) mid.push(i<midA?cols[p+i]:-1);
+  return cols.slice(0,p).concat(mid,cols.slice(A.length-s));
+}
+function colorText(ta){
+  if(!ta||ta._ct) return ta&&ta._ct;
+  const st={colors:[],last:""}; ta._ct=st;
+  const nget=()=>TA_DESC.get.call(ta), nset=v=>TA_DESC.set.call(ta,v);
+  const sync=()=>{ const cur=nget(); if(cur!==st.last){ st.colors=ctRealign(st.last,cur,st.colors); st.last=cur; } };
+  const compose=()=>{ sync(); return st.last.split("\n").map((l,i)=>{ const c=st.colors[i]; if(!(c>=0)) return l; const m=l.match(CT_RE); if(!m[2].replace(/^✔\s*/,"").trim()) return l; const o=splitItem(m[2]); if(o.ci<0) o.ci=c; return m[1]+joinItem(o); }).join("\n"); };
+  ta._shown=nget;
+  const cs0=getComputedStyle(ta), bg=cs0.backgroundColor, fg=cs0.color;
+  const wrap=document.createElement("div"); wrap.className="cwrap"; ta.parentNode.insertBefore(wrap,ta); wrap.appendChild(ta); st.wrap=wrap;
+  const mir=document.createElement("div"); mir.className="cmirror"; mir.setAttribute("aria-hidden","true"); wrap.insertBefore(mir,ta);
+  mir.style.background=bg; mir.style.color=fg; ta.style.setProperty("--ctcaret",fg); ta.classList.add("ctx");
+  const paint=()=>{
+    sync(); const cs=getComputedStyle(ta);
+    ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingLeft","paddingBottom","borderTopWidth","borderLeftWidth","borderRightWidth","borderBottomWidth","borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius","textAlign","boxSizing","whiteSpace","wordBreak","overflowWrap","tabSize","textIndent"].forEach(k=>{ mir.style[k]=cs[k]; });
+    const sb=ta.offsetWidth-ta.clientWidth-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth);
+    mir.style.paddingRight=(parseFloat(cs.paddingRight)+Math.max(0,sb))+"px";
+    mir.style.width=ta.offsetWidth+"px"; mir.style.height=ta.offsetHeight+"px";
+    mir.style.left=ta.offsetLeft+"px"; mir.style.top=ta.offsetTop+"px";
+    mir.innerHTML=st.last.split("\n").map((l,i)=>{ const c=st.colors[i]; return c>=0&&HH_COLORS[c]?`<span style="color:${HH_COLORS[c].tc}">${esc(l)}</span>`:esc(l); }).join("\n")+"\n";
+    mir.scrollTop=ta.scrollTop;
+  };
+  st.paint=paint;
+  st.setColor=ci=>{ sync(); const v=nget(), s=ta.selectionStart, e=ta.selectionEnd;
+    const a=v.slice(0,s).split("\n").length-1, b=v.slice(0,e>s&&v[e-1]==="\n"?e-1:e).split("\n").length-1;
+    for(let i=a;i<=b;i++) st.colors[i]=ci; paint(); };
+  Object.defineProperty(ta,"value",{configurable:true,get:compose,set(v){ const r=ctParse(v); st.colors=r.colors; st.last=r.text; nset(r.text); paint(); }});
+  ta.value=nget();
+  ["input","keyup","focus","blur","mouseup"].forEach(ev=>ta.addEventListener(ev,()=>requestAnimationFrame(paint)));
+  ta.addEventListener("scroll",()=>{ mir.scrollTop=ta.scrollTop; });
+  if(window.ResizeObserver) new ResizeObserver(()=>paint()).observe(ta);
+  return st;
+}
 function colorBarFor(ta){
-  if(!ta||(ta.previousElementSibling&&ta.previousElementSibling.classList.contains("cbar"))) return;
-  const bar=document.createElement("div"); bar.className="cbar"; bar.setAttribute("role","toolbar"); bar.setAttribute("aria-label","커서가 있는 줄의 일정 색");
-  bar.innerHTML=`<span class="cbl">색</span>`+HH_COLORS.map((o,j)=>`<button type="button" class="pc" data-ci="${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none" data-ci="-1" title="색 없음" aria-label="색 없음">없음</button>`;
+  if(!ta||ta._cbar) return; const st=colorText(ta); if(!st) return;
+  const bar=document.createElement("div"); bar.className="cbar"; bar.setAttribute("role","toolbar"); bar.setAttribute("aria-label","커서가 있는 줄의 글자 색");
+  bar.innerHTML=`<span class="cbl">글자 색</span>`+HH_COLORS.map((o,j)=>`<button type="button" class="pc" data-ci="${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none" data-ci="-1" title="색 없음" aria-label="색 없음">없음</button>`;
   const keep=e=>e.preventDefault(); bar.addEventListener("pointerdown",keep); bar.addEventListener("mousedown",keep);
-  bar.addEventListener("click",e=>{
-    const b=e.target.closest("[data-ci]"); if(!b) return;
-    const ci=+b.dataset.ci, v=ta.value, s=ta.selectionStart, en=ta.selectionEnd;
-    const ls=v.lastIndexOf("\n",s-1)+1; let le=v.indexOf("\n",Math.max(en>s&&v[en-1]==="\n"?en-1:en,s)); if(le<0) le=v.length;
-    const seg=v.slice(ls,le).split("\n").map(l=>(l.trim()?colorLine(l,ci):l)).join("\n");
-    ta.value=v.slice(0,ls)+seg+v.slice(le); const p=ls+seg.length; ta.focus(); ta.setSelectionRange(p,p);
-    ta.dispatchEvent(new Event("input",{bubbles:true}));
-  });
-  ta.parentNode.insertBefore(bar,ta);
+  bar.addEventListener("click",e=>{ const b=e.target.closest("[data-ci]"); if(!b) return; st.setColor(+b.dataset.ci); ta.focus(); ta.dispatchEvent(new Event("input",{bubbles:true})); });
+  st.wrap.parentNode.insertBefore(bar,st.wrap); ta._cbar=bar;
 }
 function cbtnHTML(i,ci){ return `<button type="button" class="cbtn${ci<0?" none":""}" data-cl="${i}" style="--c:${ci<0?"transparent":HH_COLORS[ci].c}" title="색 정하기" aria-label="${i+1}번 일정 색 정하기"></button>`; }
 function schCell(d){
   const L=schLines(d); if(!L.length) return "";
-  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].c}"`:""}>${esc(o.t)}</span>`; }).join("")}</span>`;
+  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].tc}"`:""}>${esc(o.t)}</span>`; }).join("")}</span>`;
 }
 function schBadge(d){ const n=schLines(d).length; return n?`<span class="sdot" title="일정 ${n}건">${n}</span>`:""; }
 function chkRender(box,ta,d,onChange,keepOpen){
   const L=schLines(d);
   if(!L.length){ box.innerHTML=""; ta.hidden=false; return; }
   if(!keepOpen && document.activeElement!==ta) ta.hidden=true;
-  box.innerHTML=L.map((x,i)=>{ const o=splitItem(x), dn=o.dn; return `<div class="row"><label class="ck${dn?" done":""}"><input type="checkbox" data-i="${i}" ${dn?"checked":""}><span>${i+1}. ${esc(o.t)}</span></label>${cbtnHTML(i,o.ci)}<button class="btn" type="button" data-mv="${i}">날짜 이동</button><input type="date" hidden data-mvd="${i}" aria-label="${i+1}번 일정을 옮길 날짜"></div>${palHTML(i,o.ci)}`; }).join("")
-    +`<button class="btn ckedit" type="button">${ta.hidden?"일정 쓰기·고치기":"고치기 닫기"}</button>`;
+  box.innerHTML=L.map((x,i)=>{ const o=splitItem(x), dn=o.dn; return `<div class="row"><label class="ck${dn?" done":""}"><input type="checkbox" data-i="${i}" ${dn?"checked":""}><span${o.ci>=0?` style="color:${HH_COLORS[o.ci].tc};font-weight:700"`:""}>${i+1}. ${esc(o.t)}</span></label>${cbtnHTML(i,o.ci)}<button class="btn" type="button" data-mv="${i}">날짜 이동</button><input type="date" hidden data-mvd="${i}" aria-label="${i+1}번 일정을 옮길 날짜"></div>${palHTML(i,o.ci)}`; }).join("")
+    +(L.some(x=>/^✔/.test(x))?`<button class="btn ckdel" type="button">🗑 체크한 일정 ${L.filter(x=>/^✔/.test(x)).length}개 삭제</button>`:"")+`<button class="btn ckedit" type="button">${ta.hidden?"일정 쓰기·고치기":"고치기 닫기"}</button>`;
   box.querySelectorAll("input[data-i]").forEach(cb=>cb.onchange=()=>{
     const cur2=schLines(d), i=+cb.dataset.i, base=cur2[i].replace(/^✔\s*/,"");
     cur2[i]=cb.checked?"✔ "+base:base;
     const text=cur2.map((x,j)=>`${j+1}. ${x}`).join("\n");
     setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange();
     cb.closest(".ck").classList.toggle("done",cb.checked);
+    chkRender(box,ta,d,onChange,true); const f=box.querySelector(`input[data-i="${i}"]`); f&&f.focus();
   });
   box.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{
     const inp=box.querySelector(`[data-mvd="${b.dataset.mv}"]`); inp.value=keyOf(d); inp.hidden=false; b.hidden=true; inp.focus();
@@ -1069,6 +1111,9 @@ function chkRender(box,ta,d,onChange,keepOpen){
     setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange();
     chkRender(box,ta,d,onChange,true);
   });
+  const dbt=box.querySelector(".ckdel");
+  if(dbt) dbt.onclick=()=>{ const all=schLines(d), keep=all.filter(x=>!/^✔/.test(x)), n=all.length-keep.length; if(!n||!confirm(`체크한 일정 ${n}개를 삭제할까요?`)) return;
+    const text=keep.map((x,j)=>`${j+1}. ${x}`).join("\n"); setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange(); toast(`일정 ${n}개를 삭제했습니다`); chkRender(box,ta,d,onChange,true); };
   box.querySelector(".ckedit").onclick=()=>{ ta.hidden=!ta.hidden; if(!ta.hidden) ta.focus(); chkRender(box,ta,d,onChange,true); };
 }
 function refreshCell(d){
@@ -1177,37 +1222,37 @@ $("backCal").onclick=showCal;
 /* ===================== 풍성한 오늘의 글 ===================== */
 let infoOff=0, infoKey="";
 const CONVOS=[
- {t:"아침 인사",k:"How was your weekend?",d:[["A","Good morning! How was your weekend?","좋은 아침이에요! 주말 잘 보냈어요?"],["B","It was great. I went hiking with my family.","좋았어요. 가족과 등산 갔어요."],["A","Sounds fun! Ready for a new week?","재미있었겠네요! 새로운 한 주 준비됐어요?"]],tip:"월요일 아침 첫인사로 딱 좋은 말입니다."},
- {t:"도움 청하기",k:"Could you give me a hand?",d:[["A","Could you give me a hand with these boxes?","이 상자들 옮기는 것 좀 도와줄래요?"],["B","Sure, no problem.","그럼요, 문제없어요."],["A","Thanks a lot. I really appreciate it.","정말 고마워요. 큰 도움이 됐어요."]],tip:"give me a hand = 도와주다. 부탁할 때 부드럽게 쓰는 표현입니다."},
- {t:"칭찬하기",k:"You did a great job!",d:[["A","You did a great job on your presentation!","발표 정말 잘했어요!"],["B","Really? I was so nervous.","정말요? 너무 떨렸어요."],["A","It didn't show at all. I'm proud of you.","전혀 티 안 났어요. 자랑스러워요."]],tip:"아이들에게 그대로 써도 좋은 칭찬입니다."},
- {t:"늦었을 때",k:"Sorry I'm late.",d:[["A","Sorry I'm late. The traffic was terrible.","늦어서 미안해요. 차가 너무 막혔어요."],["B","That's okay. We just started.","괜찮아요. 방금 시작했어요."],["A","Thanks for waiting.","기다려 줘서 고마워요."]],tip:"사과 뒤에 이유를 짧게 덧붙이면 자연스럽습니다."},
- {t:"날씨 이야기",k:"It's freezing today!",d:[["A","It's freezing today!","오늘 정말 춥네요!"],["B","I know. Don't forget your gloves.","그러게요. 장갑 잊지 마세요."],["A","Good idea. Stay warm!","좋은 생각이에요. 따뜻하게 지내요!"]],tip:"freezing은 '얼 것처럼 추운'이라는 뜻입니다."},
- {t:"점심 약속",k:"Do you want to grab lunch?",d:[["A","Do you want to grab lunch together?","같이 점심 먹을래요?"],["B","I'd love to. What do you feel like?","좋아요. 뭐 먹고 싶어요?"],["A","How about some noodles?","국수 어때요?"]],tip:"grab lunch = 가볍게 점심을 먹다."},
- {t:"안부 묻기",k:"How are you holding up?",d:[["A","You look tired. How are you holding up?","피곤해 보여요. 잘 버티고 있어요?"],["B","It's been a busy week, but I'm okay.","바쁜 한 주였지만 괜찮아요."],["A","Let me know if you need anything.","필요한 거 있으면 말해요."]],tip:"힘든 시기를 보내는 동료에게 건네는 따뜻한 말입니다."},
- {t:"다시 말해 달라고 할 때",k:"Could you say that again?",d:[["A","Sorry, could you say that again?","죄송한데, 다시 한번 말해 줄래요?"],["B","Sure. The meeting is at three.","그럼요. 회의는 3시예요."],["A","Got it. Thank you.","알겠어요. 고마워요."]],tip:"못 알아들었을 때 당황하지 말고 이렇게 물어보세요."},
- {t:"수업 시작",k:"Let's get started.",d:[["A","Good morning, everyone. Let's get started.","여러분, 좋은 아침이에요. 시작해 볼까요?"],["B","Good morning!","안녕하세요!"],["A","Please open your books to page ten.","책 10쪽을 펴 주세요."]],tip:"수업이나 회의를 시작할 때 쓰는 기본 표현입니다."},
- {t:"격려하기",k:"Don't give up!",d:[["A","This math problem is too hard.","이 수학 문제 너무 어려워요."],["B","Don't give up! Let's try it step by step.","포기하지 마! 한 단계씩 해 보자."],["A","Okay, I'll try again.","네, 다시 해 볼게요."]],tip:"step by step = 한 단계씩, 차근차근."},
- {t:"감사 인사",k:"Thank you for everything.",d:[["A","Thank you for everything you did this year.","올해 해 주신 모든 일에 감사드려요."],["B","It was my pleasure.","제가 기뻤는걸요."],["A","We couldn't have done it without you.","당신 없이는 해내지 못했을 거예요."]],tip:"학년 말이나 행사가 끝난 뒤 쓰기 좋습니다."},
- {t:"길 묻기",k:"Where is the library?",d:[["A","Excuse me, where is the library?","실례합니다, 도서관이 어디예요?"],["B","Go straight and turn left at the end of the hall.","쭉 가서 복도 끝에서 왼쪽으로 도세요."],["A","Thank you so much!","정말 고마워요!"]],tip:"학교에 온 원어민 손님을 안내할 때 써 보세요."},
- {t:"아플 때",k:"I don't feel well.",d:[["A","I don't feel well. I have a headache.","몸이 안 좋아요. 머리가 아파요."],["B","You should go to the nurse's office.","보건실에 가 보렴."],["A","Okay, thank you.","네, 고맙습니다."]],tip:"nurse's office = 보건실."},
- {t:"축하하기",k:"Congratulations!",d:[["A","I heard you won the contest. Congratulations!","대회에서 상 받았다며? 축하해!"],["B","Thank you! I practiced really hard.","고마워요! 정말 열심히 연습했어요."],["A","You deserve it.","받을 만해."]],tip:"You deserve it = 그럴 자격이 있어, 받을 만해."},
- {t:"계획 묻기",k:"What are you up to this weekend?",d:[["A","What are you up to this weekend?","이번 주말에 뭐 해요?"],["B","Nothing special. Maybe I'll read a book.","별거 없어요. 책이나 읽을까 해요."],["A","That sounds relaxing.","편안하겠네요."]],tip:"be up to = (무엇을) 하려고 하다. 친근한 표현입니다."},
- {t:"의견 묻기",k:"What do you think?",d:[["A","I think we should change the schedule. What do you think?","일정을 바꾸는 게 좋겠어요. 어떻게 생각해요?"],["B","I agree with you.","저도 같은 생각이에요."],["A","Great, let's do that.","좋아요, 그렇게 해요."]],tip:"회의에서 의견을 나눌 때 기본이 되는 표현입니다."},
- {t:"사과 받아 주기",k:"No worries.",d:[["A","I'm sorry I forgot to call you back.","다시 전화한다는 걸 잊어서 미안해요."],["B","No worries. It happens.","괜찮아요. 그럴 수도 있죠."],["A","Thanks for understanding.","이해해 줘서 고마워요."]],tip:"No worries = 걱정 마, 괜찮아."},
- {t:"자기소개",k:"Nice to meet you.",d:[["A","Hi, I'm the new English teacher. Nice to meet you.","안녕하세요, 새로 온 영어 교사예요. 만나서 반가워요."],["B","Nice to meet you, too. Welcome to our school!","저도 반가워요. 우리 학교에 오신 걸 환영해요!"],["A","Thank you. I'm excited to be here.","고마워요. 여기 오게 되어 설레요."]],tip:"새 학기 첫 만남에 쓰는 인사입니다."},
- {t:"줄 서기",k:"Please line up.",d:[["A","Everyone, please line up quietly.","모두 조용히 줄을 서 주세요."],["B","Can I stand at the front?","제가 앞에 서도 돼요?"],["A","Let's take turns. You can be first next time.","순서대로 하자. 다음엔 네가 먼저야."]],tip:"take turns = 돌아가며 하다, 차례를 지키다."},
- {t:"물건 빌리기",k:"Can I borrow your pen?",d:[["A","Can I borrow your pen for a second?","펜 잠깐 빌려도 될까요?"],["B","Of course. Here you go.","물론이죠. 여기요."],["A","Thanks. I'll give it right back.","고마워요. 금방 돌려줄게요."]],tip:"Here you go = (물건을 건네며) 여기 있어요."},
- {t:"전화 받기",k:"May I ask who's calling?",d:[["A","Hello, this is Seoksan Elementary School.","여보세요, 석산초등학교입니다."],["B","Hi, I'd like to speak to the principal.","안녕하세요, 교장 선생님과 통화하고 싶어요."],["A","May I ask who's calling?","실례지만 누구신지 여쭤봐도 될까요?"]],tip:"전화를 받을 때 정중하게 상대를 묻는 표현입니다."},
- {t:"시간 약속",k:"Does three o'clock work for you?",d:[["A","Let's meet after school. Does three o'clock work for you?","방과 후에 만나요. 3시 괜찮아요?"],["B","Three works for me.","3시 좋아요."],["A","Great. See you then.","좋아요. 그때 봐요."]],tip:"Does ~ work for you? = ~ 괜찮으세요?"},
- {t:"걱정 덜어 주기",k:"Take your time.",d:[["A","I'm sorry, I'm still working on it.","죄송해요, 아직 하고 있어요."],["B","That's fine. Take your time.","괜찮아요. 천천히 해요."],["A","Thank you for being patient.","기다려 줘서 고마워요."]],tip:"아이들이 서두를 때 마음을 놓게 해 주는 말입니다."},
- {t:"급식 시간",k:"Enjoy your meal!",d:[["A","Lunch is ready. Enjoy your meal!","점심 준비됐어요. 맛있게 드세요!"],["B","It smells delicious.","냄새가 정말 좋아요."],["A","Don't forget to eat your vegetables.","채소도 꼭 먹으렴."]],tip:"우리말 '맛있게 드세요'에 해당하는 표현입니다."},
- {t:"동의하지 않을 때",k:"I see your point, but…",d:[["A","I think we should cancel the field trip.","현장학습을 취소해야 할 것 같아요."],["B","I see your point, but the kids are looking forward to it.","무슨 말인지 알지만, 아이들이 많이 기다리고 있어요."],["A","That's true. Let's think about it more.","그렇네요. 좀 더 생각해 봐요."]],tip:"상대 의견을 존중하며 반대할 때 씁니다."},
- {t:"퇴근 인사",k:"See you tomorrow!",d:[["A","I'm heading home now. See you tomorrow!","이제 퇴근할게요. 내일 봐요!"],["B","Have a good evening!","좋은 저녁 보내요!"],["A","You too. Don't work too late.","당신도요. 너무 늦게까지 일하지 마요."]],tip:"head home = 집으로 향하다."},
- {t:"기분 묻기",k:"What's wrong?",d:[["A","You look sad. What's wrong?","슬퍼 보이네. 무슨 일 있니?"],["B","I had a fight with my friend.","친구랑 싸웠어요."],["A","Do you want to talk about it?","그 이야기 해 볼래?"]],tip:"아이의 마음을 열어 주는 질문입니다."},
- {t:"고마움에 답하기",k:"You're welcome.",d:[["A","Thank you for helping me today.","오늘 도와줘서 고마워요."],["B","You're welcome. Anytime!","천만에요. 언제든지요!"],["A","I owe you one.","신세 졌어요."]],tip:"I owe you one = 신세 졌어, 다음에 갚을게."},
- {t:"확인하기",k:"Are you sure?",d:[["A","The meeting is canceled today.","오늘 회의 취소됐대요."],["B","Are you sure? I didn't get a message.","확실해요? 저는 연락을 못 받았어요."],["A","Let me double-check.","다시 한번 확인해 볼게요."]],tip:"double-check = 다시 확인하다."},
- {t:"주말 인사",k:"Have a nice weekend!",d:[["A","It's finally Friday!","드디어 금요일이네요!"],["B","Yes! Have a nice weekend!","네! 좋은 주말 보내세요!"],["A","You too. Get some rest.","당신도요. 푹 쉬어요."]],tip:"금요일 오후 인사로 그대로 써 보세요."},
- {t:"새해 인사",k:"Happy New Year!",d:[["A","Happy New Year!","새해 복 많이 받으세요!"],["B","Happy New Year to you, too!","당신도 새해 복 많이 받으세요!"],["A","I hope this year brings you lots of joy.","올해 기쁜 일이 가득하길 바라요."]],tip:"연말연시에 쓰는 인사입니다."}
+ {t:"회의 일정 조율",k:"Could we push the meeting back?",d:[["A","Something's come up on my end. Could we push the meeting back to Thursday?","제 쪽에 일이 좀 생겼어요. 회의를 목요일로 미룰 수 있을까요?"],["B","Thursday works, though I'd rather not leave it any later than that.","목요일은 괜찮아요. 다만 그보다 더 늦추지는 않았으면 해요."],["A","Understood. I'll circulate an updated agenda by the end of the day.","알겠어요. 오늘 중으로 수정된 안건을 돌릴게요."]],tip:"push back = (일정을) 뒤로 미루다. 반대로 앞당길 때는 move up을 씁니다."},
+ {t:"의견을 조심스럽게 반대하기",k:"I see where you're coming from, but…",d:[["A","I think we should scrap the reading program altogether.","독서 프로그램을 아예 없애는 게 좋겠어요."],["B","I see where you're coming from, but wouldn't it be wiser to revamp it rather than start from scratch?","무슨 뜻인지 알겠지만, 처음부터 새로 하기보다 손보는 게 더 현명하지 않을까요?"],["A","That's a fair point. Let's weigh both options before we decide.","일리 있는 말이에요. 결정하기 전에 두 가지를 다 따져 봐요."]],tip:"start from scratch = 처음부터 다시 시작하다. weigh the options = 여러 안을 저울질하다."},
+ {t:"학부모 상담 시작",k:"I'd like to touch base about…",d:[["A","Thank you for coming in. I'd like to touch base about how Minjun has been settling in.","와 주셔서 감사합니다. 민준이가 어떻게 적응하고 있는지 이야기 나누고 싶었어요."],["B","Of course. He's mentioned he finds group work a bit overwhelming.","네. 아이가 모둠 활동이 좀 버겁다고 하더라고요."],["A","That's helpful to know. Let's put our heads together and come up with a plan.","알려 주셔서 도움이 돼요. 같이 머리를 맞대고 방법을 찾아봐요."]],tip:"touch base = (가볍게) 연락하거나 상황을 공유하다. put our heads together = 함께 궁리하다."},
+ {t:"업무 부담 나누기",k:"I'm stretched a bit thin.",d:[["A","Would you be able to take on the science fair this year?","올해 과학 축전을 맡아 줄 수 있을까요?"],["B","I'd love to help, but I'm stretched a bit thin with the accreditation report.","돕고 싶지만, 평가 보고서 때문에 이미 여유가 없어요."],["A","No worries. Let me see if I can redistribute some of the workload.","괜찮아요. 업무를 좀 다시 나눌 수 있는지 볼게요."]],tip:"stretched thin = 여러 일에 시달려 여력이 없는. 정중하게 거절할 때 유용합니다."},
+ {t:"칭찬을 구체적으로",k:"You really went above and beyond.",d:[["A","The parents couldn't stop talking about the open class yesterday.","어제 공개 수업 얘기를 학부모님들이 계속 하셨어요."],["B","Really? I was worried it might have been too ambitious.","정말요? 너무 욕심을 낸 건 아닐까 걱정했어요."],["A","Not at all. You really went above and beyond, and it showed.","전혀요. 기대 이상으로 해냈고, 그게 다 보였어요."]],tip:"go above and beyond = 기대 이상으로 해내다. 진심 어린 칭찬에 자주 씁니다."},
+ {t:"실수 인정하기",k:"That's on me.",d:[["A","The field trip forms went out with the wrong date.","현장학습 안내문이 날짜가 틀린 채로 나갔어요."],["B","That's on me. I'll send a correction to all the parents right away.","제 실수예요. 바로 학부모님들께 정정 안내를 보낼게요."],["A","Thanks for owning it. These things happen.","책임져 줘서 고마워요. 그럴 수도 있죠."]],tip:"That's on me = 내 책임이에요. own it = 잘못을 인정하고 책임지다."},
+ {t:"새 정책 설명하기",k:"The gist of it is…",d:[["A","Could you walk me through the new assessment guidelines?","새 평가 지침을 차근차근 설명해 줄래요?"],["B","Sure. The gist of it is that we're shifting from grades to descriptive feedback.","네. 핵심은 점수 대신 서술형 피드백으로 바꾼다는 거예요."],["A","That makes sense. It'll take some getting used to, though.","이해돼요. 그래도 익숙해지는 데 시간이 좀 걸리겠네요."]],tip:"walk someone through = 차근차근 설명하다. the gist = 요점, 핵심."},
+ {t:"동료 격려하기",k:"Hang in there.",d:[["A","This week has been relentless. I can barely keep my head above water.","이번 주는 정말 쉴 틈이 없어요. 겨우 버티고 있어요."],["B","Hang in there. The end of the semester is in sight.","조금만 버텨요. 학기 끝이 보이잖아요."],["A","You're right. I just need to pace myself.","맞아요. 속도 조절을 좀 해야겠어요."]],tip:"keep one's head above water = 간신히 버티다. pace oneself = 무리하지 않게 조절하다."},
+ {t:"아이디어 제안하기",k:"What if we tried…?",d:[["A","Attendance at the parent workshops has been dwindling.","학부모 연수 참석자가 점점 줄고 있어요."],["B","What if we tried holding them online in the evenings?","저녁에 온라인으로 열어 보면 어떨까요?"],["A","That's worth a shot. It might lower the barrier for working parents.","해 볼 만하네요. 일하는 부모님들의 부담이 줄 수도 있겠어요."]],tip:"dwindle = 점점 줄어들다. worth a shot = 시도해 볼 만한."},
+ {t:"분명하게 확인하기",k:"Just to make sure we're on the same page…",d:[["A","Just to make sure we're on the same page, the deadline is Friday, not Monday?","확실히 해 두려고요. 마감이 월요일이 아니라 금요일 맞죠?"],["B","Exactly. Anything submitted after that won't be considered.","맞아요. 그 뒤에 낸 건 반영되지 않아요."],["A","Got it. I'll let my team know.","알겠어요. 우리 팀에 전할게요."]],tip:"on the same page = 같은 이해를 하고 있는. 오해를 막는 확인 표현입니다."},
+ {t:"시간 벌기",k:"Let me get back to you on that.",d:[["A","Would you be willing to lead the curriculum committee next year?","내년에 교육과정 위원회를 맡아 주시겠어요?"],["B","I'm flattered you asked. Let me get back to you on that by next week.","제의해 주셔서 영광이에요. 다음 주까지 답을 드려도 될까요?"],["A","Take your time. There's no rush.","천천히 생각하세요. 급하지 않아요."]],tip:"get back to someone = 나중에 다시 답하다. 즉답이 어려울 때 정중하게 씁니다."},
+ {t:"어려운 소식 전하기",k:"I'm afraid…",d:[["A","I'm afraid the budget for the new library wasn't approved this year.","안타깝게도 올해 새 도서관 예산이 승인되지 않았어요."],["B","That's disappointing. Is there any chance it'll be reconsidered?","아쉽네요. 다시 검토될 가능성은 있나요?"],["A","It's not off the table. We'll resubmit with stronger justification.","완전히 물 건너간 건 아니에요. 근거를 보강해서 다시 낼 거예요."]],tip:"I'm afraid ~ = 유감이지만 ~. off the table = 논의 대상에서 빠진."},
+ {t:"감정 다독이기",k:"It's completely understandable.",d:[["A","I lost my temper with the class today, and I feel awful about it.","오늘 반 아이들에게 화를 냈는데 마음이 너무 안 좋아요."],["B","It's completely understandable. What matters is how you follow up.","충분히 그럴 수 있어요. 중요한 건 그다음에 어떻게 하느냐예요."],["A","You're right. I'll talk it through with them tomorrow.","맞아요. 내일 아이들과 차분히 이야기해 볼게요."]],tip:"follow up = 후속 조치를 하다. talk it through = 충분히 이야기를 나누다."},
+ {t:"상황 정리하기",k:"Bottom line is…",d:[["A","There are a lot of moving parts with this renovation.","이번 리모델링은 신경 쓸 게 정말 많네요."],["B","True, but the bottom line is that the students need to be safe.","맞아요. 하지만 결국 중요한 건 학생들의 안전이에요."],["A","Agreed. Safety comes first, and we'll work around the rest.","동의해요. 안전이 먼저고, 나머지는 맞춰 가면 돼요."]],tip:"moving parts = 얽혀 있는 여러 요소. bottom line = 결론, 가장 중요한 점."},
+ {t:"도움을 정중히 요청하기",k:"Would you mind…?",d:[["A","Would you mind taking a look at my lesson plan before I submit it?","제출하기 전에 수업 계획을 한번 봐 줄 수 있을까요?"],["B","Not at all. I'd be happy to give you some feedback.","물론이죠. 기꺼이 의견 드릴게요."],["A","I really appreciate it. A second pair of eyes always helps.","정말 고마워요. 다른 사람이 봐 주면 늘 도움이 돼요."]],tip:"Would you mind ~ing? 에 'Not at all'로 답하면 '괜찮다, 해 주겠다'는 뜻입니다."},
+ {t:"변화에 대한 우려",k:"I have some reservations.",d:[["A","How do you feel about switching to tablets for all classes?","모든 수업을 태블릿으로 바꾸는 거 어떻게 생각해요?"],["B","I have some reservations. Screen time is already a concern for many parents.","좀 걱정되는 부분이 있어요. 화면 사용 시간은 이미 많은 부모님의 고민이거든요."],["A","That's a valid concern. Maybe we could phase it in gradually.","타당한 걱정이에요. 단계적으로 도입하면 되겠네요."]],tip:"have reservations = 우려나 의구심이 있다. phase in = 단계적으로 도입하다."},
+ {t:"성과 공유하기",k:"It paid off.",d:[["A","Remember the morning reading time we introduced in March?","3월에 도입한 아침 독서 시간 기억나요?"],["B","Of course. Has it made a difference?","그럼요. 효과가 있었나요?"],["A","It really paid off. Reading scores are up across the board.","정말 성과가 있었어요. 전 학년 읽기 점수가 다 올랐어요."]],tip:"pay off = (노력이) 결실을 맺다. across the board = 전반적으로, 모든 부분에서."},
+ {t:"결정 미루기",k:"Let's sleep on it.",d:[["A","Both proposals have merit. I honestly can't decide.","두 제안 다 장점이 있어서 솔직히 결정을 못 하겠어요."],["B","Let's sleep on it and revisit the question tomorrow morning.","하룻밤 생각해 보고 내일 아침에 다시 이야기해요."],["A","Good idea. Things are usually clearer with fresh eyes.","좋아요. 새로운 눈으로 보면 보통 더 분명해지죠."]],tip:"sleep on it = 하룻밤 자며 곰곰이 생각하다. fresh eyes = 새로운 시각."},
+ {t:"새 동료 환영하기",k:"Don't hesitate to reach out.",d:[["A","Welcome aboard! How are you finding everything so far?","합류를 환영해요! 지금까지 지내 보니 어때요?"],["B","It's a lot to take in, but everyone has been very welcoming.","익힐 게 많지만 다들 정말 따뜻하게 대해 주세요."],["A","Glad to hear it. If you need anything, don't hesitate to reach out.","다행이에요. 필요한 게 있으면 언제든 편하게 연락해요."]],tip:"welcome aboard = 새 구성원을 환영하는 말. reach out = 연락하다, 도움을 청하다."},
+ {t:"문제 아이 지도 상의",k:"get to the bottom of it",d:[["A","Jiho has been acting out in class lately. It's not like him.","지호가 요즘 수업 중에 자꾸 말썽을 부려요. 원래 그런 아이가 아닌데요."],["B","Something must be going on. Have you had a chance to talk to him one-on-one?","무슨 일이 있는 것 같아요. 일대일로 이야기해 볼 기회가 있었어요?"],["A","Not yet, but I'll make time this week to get to the bottom of it.","아직이요. 이번 주에 시간을 내서 원인을 알아볼게요."]],tip:"act out = (감정을) 행동으로 드러내 말썽을 피우다. get to the bottom of = 진상을 파악하다."},
+ {t:"계획 변경 알리기",k:"There's been a change of plans.",d:[["A","Heads up, there's been a change of plans for Friday's assembly.","미리 알려 드려요. 금요일 조회 계획이 바뀌었어요."],["B","Oh? What's happening instead?","그래요? 대신 뭘 하나요?"],["A","Because of the weather, we're moving it indoors to the gym.","날씨 때문에 실내 체육관으로 옮겨서 해요."]],tip:"Heads up = 미리 알려 주는데요(주의 환기). 짧고 자연스러운 안내 표현입니다."},
+ {t:"고마움 깊이 전하기",k:"I can't thank you enough.",d:[["A","I heard you covered my classes while I was out sick.","제가 아파서 빠진 동안 수업을 대신 맡아 줬다면서요."],["B","It was nothing. I'm just glad you're feeling better.","별거 아니에요. 몸이 나아졌다니 다행이에요."],["A","I can't thank you enough. I owe you big time.","뭐라고 감사해야 할지 모르겠어요. 정말 크게 신세 졌어요."]],tip:"cover one's classes = 수업을 대신 맡다. owe someone big time = 큰 신세를 지다."},
+ {t:"우선순위 정하기",k:"first and foremost",d:[["A","We have so much on our plate this semester. Where do we even start?","이번 학기엔 할 일이 너무 많아요. 어디서부터 시작하죠?"],["B","First and foremost, we need to finalize the safety drills.","무엇보다 먼저 안전 훈련 계획을 확정해야 해요."],["A","Agreed. Everything else can wait until that's squared away.","동의해요. 그게 정리되면 나머지는 그 뒤에 해도 돼요."]],tip:"on one's plate = 해야 할 일. square away = 정리하다, 마무리하다."},
+ {t:"상대의 노고 알아주기",k:"I know you've had a lot on your plate.",d:[["A","I know you've had a lot on your plate, so thanks for finishing the report.","할 일이 많았을 텐데 보고서를 마무리해 줘서 고마워요."],["B","It was tight, but I managed to pull it together.","빠듯했지만 어떻게든 해냈어요."],["A","It shows. It's thorough and very well organized.","티가 나요. 꼼꼼하고 정리가 아주 잘 됐어요."]],tip:"pull it together = (일을) 어떻게든 해내다. thorough = 빈틈없이 꼼꼼한."},
+ {t:"협조 구하기",k:"I'd appreciate it if you could…",d:[["A","I'd appreciate it if you could send me the attendance data by Wednesday.","수요일까지 출석 자료를 보내 주시면 감사하겠어요."],["B","Will do. Is there a particular format you'd prefer?","그렇게 할게요. 원하는 양식이 있나요?"],["A","A spreadsheet would be ideal, if it's not too much trouble.","번거롭지 않다면 스프레드시트면 가장 좋겠어요."]],tip:"I'd appreciate it if you could ~ = ~해 주시면 감사하겠습니다. 공식적인 부탁 표현입니다."},
+ {t:"아이의 성장 전하기",k:"has really come into his own",d:[["A","How has Seojun been doing this term?","서준이는 이번 학기에 어떻게 지내나요?"],["B","He's really come into his own. He even volunteered to lead the class debate.","제 모습을 제대로 찾았어요. 학급 토론 진행도 자원했어요."],["A","That's wonderful to hear. He used to be so shy.","정말 기쁜 소식이네요. 예전엔 무척 수줍어했는데요."]],tip:"come into one's own = 자기 능력을 마음껏 발휘하게 되다. 아이 성장을 전할 때 좋은 표현입니다."},
+ {t:"솔직한 피드백 요청",k:"Be honest with me.",d:[["A","Be honest with me. How did my presentation come across?","솔직히 말해 줘요. 제 발표가 어떻게 들렸어요?"],["B","The content was strong, but you rushed through the last few slides.","내용은 탄탄했는데, 마지막 몇 장은 급하게 넘어갔어요."],["A","Good to know. I'll work on my timing next time.","알려 줘서 고마워요. 다음엔 시간 배분을 신경 쓸게요."]],tip:"come across = (어떤 인상으로) 받아들여지다. rush through = 서둘러 해치우다."},
+ {t:"합의 이끌어 내기",k:"meet halfway",d:[["A","The parents want longer after-school programs, but staff are already exhausted.","학부모님들은 방과후를 더 길게 원하시는데, 교직원들은 이미 지쳐 있어요."],["B","Maybe we can meet them halfway by adding just one extra day.","하루만 더 늘리는 걸로 서로 절충하면 어떨까요?"],["A","That seems like a reasonable compromise.","그게 합리적인 타협안 같네요."]],tip:"meet halfway = 서로 한발씩 양보하다, 절충하다."},
+ {t:"한 해를 돌아보며",k:"It's been quite a year.",d:[["A","It's been quite a year, hasn't it?","정말 다사다난한 한 해였죠?"],["B","It certainly has. We weathered a lot together.","정말 그래요. 함께 많은 걸 견뎌 냈어요."],["A","And came out stronger. I'm proud of this team.","그리고 더 단단해졌죠. 이 팀이 자랑스러워요."]],tip:"weather = (어려움을) 견뎌 내다. come out stronger = 더 강해져서 나오다."},
+ {t:"새해 다짐 나누기",k:"Here's to…",d:[["A","Do you have any resolutions for the new year?","새해 다짐 있어요?"],["B","I want to strike a better work-life balance this year.","올해는 일과 삶의 균형을 더 잘 맞추고 싶어요."],["A","Here's to a healthier, happier year for all of us!","우리 모두 더 건강하고 행복한 한 해가 되길!"]],tip:"strike a balance = 균형을 잡다. Here's to ~ = ~을 위하여(건배·축원 표현)."},
+ {t:"마무리 인사",k:"I'll let you get back to it.",d:[["A","Thanks for hearing me out. I know you're busy.","끝까지 들어 줘서 고마워요. 바쁜 거 알아요."],["B","Anytime. My door is always open.","언제든지요. 제 방은 늘 열려 있어요."],["A","I appreciate that. I'll let you get back to it.","고마워요. 이제 하던 일 계속하세요."]],tip:"hear someone out = 끝까지 들어 주다. I'll let you get back to it = 대화를 정중히 마무리하는 말."}
 ];
 const VERSES=[
  {v:"무슨 일을 하든지 마음을 다하여 주께 하듯하고 사람에게 하듯하지 말라",r:"골로새서 3:23",n:"작은 일도 마음을 다할 때 빛이 납니다."},
