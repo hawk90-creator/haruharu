@@ -106,6 +106,7 @@
   .chk .ck input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
   .chk .ck.done span{text-decoration:line-through;text-decoration-thickness:2px;color:#9a958b}
   .chk .ckedit{align-self:flex-start;margin-top:6px}
+  .mk{text-align:right;font-size:10.5px;color:var(--sub);opacity:.85;padding:3px 8px 0;letter-spacing:.3px}
   .chk .ckdel{align-self:flex-start;margin:6px 6px 0 0;color:#c92a2a;border-color:#eab0b0}
   .chk .row{display:flex;align-items:center;gap:6px;border-bottom:1px dashed var(--line)}
   .chk .row .ck{flex:1;border-bottom:0}
@@ -314,6 +315,7 @@
       </div>
       <div class="calbar"><div class="hint">날짜를 누르면 그날 일정을 보고 적을 수 있습니다.</div><button class="btn" id="mToday">오늘</button></div>
       <div class="cal" id="cal"></div>
+      <div class="mk">made by Kim.K.M</div>
       <div class="legend"><span class="sdot">2</span> 일정 수 &nbsp; <span style="color:#c0392b;font-weight:700">빨간 날짜</span> 공휴일 &nbsp; <span class="dot"></span> 기념일·역사 &nbsp; <b class="ok">✓</b> 복사한 날</div>
     </div>
     <div class="card preview" id="preview"></div>
@@ -1199,7 +1201,7 @@ $("cal").addEventListener("click",e=>{
 });
 function fitCal(){
   const c=$("cal"); if(!c||$("calView").hidden) return;
-  const h=(window.visualViewport?window.visualViewport.height:window.innerHeight)-c.getBoundingClientRect().top-window.scrollY*0-4;
+  const h=(window.visualViewport?window.visualViewport.height:window.innerHeight)-c.getBoundingClientRect().top-window.scrollY*0-32;
   c.style.setProperty("--calh",Math.max(320,Math.round(h))+"px");
 }
 window.addEventListener("resize",()=>{ if(window.innerWidth<=700) fitCal(); });
