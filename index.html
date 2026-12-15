@@ -71,6 +71,11 @@ button{cursor:pointer}
 .wxf{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12.5px;color:var(--sub)}
 .wxf a{color:#7fd3a0;text-decoration:none;font-weight:700}
 .wxc.sm .wxi{font-size:28px}.wxc.sm .wxs{font-size:16px}
+.wxlf{margin:4px 0 8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.18);text-align:left}
+.wxlr{display:flex;gap:6px;margin-bottom:6px}
+.wxin{flex:1;min-width:0;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.92);color:#111;font:inherit;font-size:14px;text-shadow:none;ime-mode:active}
+.wxlf button{border:1px solid var(--line);background:rgba(255,255,255,.1);color:inherit;font:inherit;font-size:13px;padding:5px 10px;border-radius:8px;cursor:pointer}
+.wxmsg{font-size:12.5px;color:var(--sub)}
 @media (max-width:1250px){#dv .wx .hl{display:none}#dv .top .alpha{font-size:0}#dv .top .alpha #alphaV{display:none}}
 
 #dv .top .l b{font-size:17px;min-width:116px;text-align:center}
@@ -958,14 +963,29 @@ async function wxSearch(q){
   }
   return null;
 }
-async function wxChangeLoc(){
-  const a=window.prompt("날씨를 볼 지역을 바꿉니다.\n\n· 지역 이름을 쓰면 그 지역으로 고정합니다. (예: 양산, 김해, 해운대)\n· 비워 두고 확인을 누르면 지금 있는 곳(GPS)을 다시 찾습니다.\n\n지금: "+WX.name+(WX.src==="manual"?" (직접 지정)":WX.src==="gps"?" (현재 위치)":WX.src==="ip"?" (대략적인 위치)":""),"");
-  if(a===null) return;
-  const q=a.trim();
-  if(!q){ WX.src="auto"; store.set("wxLoc",WX); await wxLocate(true); wxLoad(); return; }
+function wxLocForm(box){
+  const old=box.querySelector(".wxlf"); if(old){ old.remove(); return; }
+  const h=box.querySelector(".wxh"); if(!h) return;
+  const f=document.createElement("div"); f.className="wxlf";
+  f.innerHTML="<div class=\"wxlr\"><input type=\"text\" class=\"wxin\" lang=\"ko\" inputmode=\"text\" autocomplete=\"off\" placeholder=\"지역 이름 (예: 양산, 김해, 해운대)\"><button type=\"button\" data-wxgo>찾기</button></div>"+
+    "<div class=\"wxlr\"><button type=\"button\" data-wxgps>📍 지금 있는 곳 다시 찾기</button><button type=\"button\" data-wxx>닫기</button></div><div class=\"wxmsg\">지금: "+esc(WX.name)+(WX.src==="manual"?" (직접 지정)":WX.src==="gps"?" (현재 위치)":WX.src==="ip"?" (대략적인 위치)":"")+"</div>";
+  h.after(f);
+  const inp=f.querySelector(".wxin");
+  inp.addEventListener("keydown",e=>{ e.stopPropagation(); if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); wxGo(box); } else if(e.key==="Escape"){ e.preventDefault(); f.remove(); } });
+  setTimeout(()=>{ try{ inp.focus(); }catch(e){} },0);
+}
+function wxMsg(box,t){ const m=box.querySelector(".wxmsg"); if(m) m.textContent=t; }
+async function wxGo(box){
+  const inp=box.querySelector(".wxin"); const q=inp?inp.value.trim():"";
+  if(!q){ wxMsg(box,"지역 이름을 적어 주세요."); return; }
+  wxMsg(box,"'"+q+"' 찾는 중…");
   const r=await wxSearch(q);
-  if(!r){ window.alert("'"+q+"' 지역을 찾지 못했습니다. 시·군·구 이름으로 다시 적어 주세요."); return; }
-  wxSetLoc({lat:r.lat,lon:r.lon,name:r.name,src:"manual",at:Date.now()}); wxLoad();
+  if(!r){ wxMsg(box,"'"+q+"' 지역을 찾지 못했습니다. 시·군·구 이름으로 다시 적어 주세요."); return; }
+  wxSetLoc({lat:r.lat,lon:r.lon,name:r.name,src:"manual",at:Date.now()}); wxMsg(box,r.name+"(으)로 바꾸는 중…"); wxLoad();
+}
+async function wxRelocate(box){
+  wxMsg(box,"지금 있는 곳을 찾는 중…");
+  WX.src="auto"; store.set("wxLoc",WX); await wxLocate(true); wxLoad(true);
 }
 async function wxLoad(skipLocate){
   try{
@@ -1023,8 +1043,12 @@ function wxCard(box,d){
   const h=wxCardHtml(d); box.innerHTML=h; box.hidden=!h;
   if(!box.dataset.wxb){ box.dataset.wxb="1";
     box.addEventListener("click",e=>{
-      if(e.target.closest("[data-wxloc]")){ e.preventDefault(); e.stopPropagation(); wxChangeLoc(); return; }
-      if(e.target.closest("[data-wxmore]")){ e.preventDefault(); e.stopPropagation(); wxNaver(); }
+      if(e.target.closest("[data-wxloc]")){ e.preventDefault(); e.stopPropagation(); wxLocForm(box); return; }
+      if(e.target.closest("[data-wxmore]")){ e.preventDefault(); e.stopPropagation(); wxNaver(); return; }
+      if(e.target.closest("[data-wxgo]")){ e.stopPropagation(); wxGo(box); return; }
+      if(e.target.closest("[data-wxgps]")){ e.stopPropagation(); wxRelocate(box); return; }
+      if(e.target.closest("[data-wxx]")){ e.stopPropagation(); const f=box.querySelector(".wxlf"); if(f) f.remove(); return; }
+      if(e.target.closest(".wxlf")) e.stopPropagation();
     });
   }
 }
