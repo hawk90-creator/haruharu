@@ -134,6 +134,24 @@
   .calt{text-align:center}
   .wx{cursor:pointer;white-space:nowrap}
   .wx[hidden]{display:none!important}
+  .wxc{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 12px;background:#f8fbff;text-align:center;color:#222}
+  .wxc .wxh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+  .wxc .wxt{font-size:13px;font-weight:700;color:var(--sub)}
+  .wxloc{border:1px solid var(--line);background:#fff;color:#333;font:inherit;font-size:12.5px;padding:4px 10px;border-radius:999px}
+  .wxm{display:flex;align-items:center;justify-content:center;gap:10px}
+  .wxi{font-size:46px;line-height:1}
+  .wxdeg{font-size:46px;font-weight:800;line-height:1.1;letter-spacing:-1px}
+  .wxdf{font-size:17px;margin-top:4px}
+  .wxs{font-size:19px;font-weight:800}
+  .wxe{font-size:13.5px;color:#666;margin-top:5px}.wxe b{color:#222}
+  .wxg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+  .wxb{border-radius:12px;padding:8px 4px;background:#eaf3ff;display:flex;flex-direction:column;gap:2px;font-size:12px;color:#444}
+  .wxb.ss{background:#fff5d6}
+  .wxb b{font-size:15px}
+  .wg0{color:#2f6fdb}.wg1{color:#1f9d55}.wg2{color:#d97706}.wg3{color:#dc2626}.wxb b.ss{color:#d97706}
+  .wxf{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12.5px;color:#888}
+  .wxf a{color:var(--accent);text-decoration:none;font-weight:700}
+  .wxc.sm .wxi{font-size:30px}.wxc.sm .wxs{font-size:16px}
   @media (max-width:1250px){#dv .wx .hl{display:none}#dv .top .alpha{font-size:0}#dv .top .alpha #alphaV{display:none}}
   #calTitle{font-size:26px;font-weight:800;color:var(--accent);letter-spacing:-0.5px}
   .btn.nav{min-width:48px;min-height:44px;font-size:16px}
@@ -760,31 +778,152 @@ const store = {
 };
 
 const WX_SHORT=true;
-/* ===================== 오늘의 날씨 (Open-Meteo, 거제) ===================== */
-const WX={lat:34.88,lon:128.62,name:"거제"};
+/* ===================== 오늘의 날씨 (실시간 위치 · Open-Meteo) ===================== */
+const WX_DEF={lat:35.335,lon:129.037,name:"양산시",src:"def"};
+let WX=Object.assign({},WX_DEF,store.get("wxLoc",null)||{});
+let WXD=store.get("wx2",null);
+const WXA="\x26";
+function wxKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function wxInfo(c){
-  const T=[[0,"☀️","맑음"],[1,"🌤️","대체로 맑음"],[2,"⛅","구름 조금"],[3,"☁️","흐림"],[45,"🌫️","안개"],[48,"🌫️","안개"],[51,"🌦️","이슬비"],[53,"🌦️","이슬비"],[55,"🌦️","이슬비"],[56,"🌧️","어는 비"],[57,"🌧️","어는 비"],[61,"🌧️","비"],[63,"🌧️","비"],[65,"🌧️","강한 비"],[66,"🌧️","어는 비"],[67,"🌧️","어는 비"],[71,"🌨️","눈"],[73,"🌨️","눈"],[75,"❄️","많은 눈"],[77,"🌨️","싸락눈"],[80,"🌦️","소나기"],[81,"🌧️","소나기"],[82,"⛈️","강한 소나기"],[85,"🌨️","눈 소나기"],[86,"🌨️","눈 소나기"],[95,"⛈️","뇌우"],[96,"⛈️","뇌우·우박"],[99,"⛈️","뇌우·우박"]];
+  const T=[[0,"☀️","맑음"],[1,"🌤️","대체로 맑음"],[2,"⛅","구름 조금"],[3,"☁️","흐림"],[45,"🌫️","안개"],[48,"🌫️","안개"],[51,"🌦️","이슬비"],[53,"🌦️","이슬비"],[55,"🌦️","이슬비"],[56,"🌧️","어는 비"],[57,"🌧️","어는 비"],[61,"🌧️","비"],[63,"🌧️","비"],[65,"🌧️","강한 비"],[66,"🌧️","어는 비"],[67,"🌧️","어는 비"],[71,"🌨️","눈"],[73,"🌨️","눈"],[75,"❄️","강한 눈"],[77,"🌨️","싸락눈"],[80,"🌦️","소나기"],[81,"🌧️","소나기"],[82,"⛈️","강한 소나기"],[85,"🌨️","눈 소나기"],[86,"❄️","눈 소나기"],[95,"⛈️","뇌우"],[96,"⛈️","뇌우·우박"],[99,"⛈️","뇌우·우박"]];
   const f=T.find(x=>x[0]===c); return f?[f[1],f[2]]:["🌡️","날씨"];
 }
-function wxShow(w){
-  const b=document.getElementById("wx"); if(!b||!w) return;
-  const [ic,nm]=wxInfo(w.c);
-  b.innerHTML=`${ic} ${Number(w.t)}°<span class="hl"> (${Number(w.hi)}°/${Number(w.lo)}°)</span>`;
-  const t=`${WX.name} 오늘 날씨: ${nm}, 지금 ${w.t}°, 최고 ${w.hi}° / 최저 ${w.lo}°${w.p!=null?`, 강수확률 ${w.p}%`:""} · 누르면 자세한 날씨 보기`;
-  b.title=t; b.setAttribute("aria-label",t); b.hidden=false;
+function wxDir(deg){ const D=["북","북동","동","남동","남","남서","서","북서"]; return D[Math.round(((Number(deg)||0)%360)/45)%8]+"풍"; }
+function wxGrade(kind,v){
+  if(v==null||isNaN(v)) return ["-",""];
+  const L=kind==="pm10"?[30,80,150]:kind==="pm25"?[15,35,75]:[2,5,7,10];
+  const N=kind==="uv"?["낮음","보통","높음","매우높음","위험"]:["좋음","보통","나쁨","매우나쁨"];
+  let i=0; while(i<L.length&&v>L[i]) i++;
+  return [N[i],"wg"+Math.min(i,3)];
 }
-async function wxLoad(){
+function wxNum(v,dg){ return (Math.round(Number(v)*Math.pow(10,dg))/Math.pow(10,dg)).toFixed(dg); }
+function wxNaver(){ window.open("https://search.naver.com/search.naver?query="+encodeURIComponent(WX.name+" 날씨"),"_blank","noopener"); }
+async function wxJson(u){ const r=await fetch(u); if(!r.ok) throw new Error("http "+r.status); return r.json(); }
+async function wxPlaceName(lat,lon){
   try{
-    const u=`https://api.open-meteo.com/v1/forecast?latitude=${WX.lat}&longitude=${WX.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1`;
-    const r=await fetch(u); if(!r.ok) return; const j=await r.json();
-    const w={t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),p:(j.daily.precipitation_probability_max||[null])[0],at:Date.now()};
-    store.set("wx",w); wxShow(w);
+    const j=await wxJson("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+WXA+"longitude="+lon+WXA+"localityLanguage=ko");
+    const n=j.city||j.locality||j.principalSubdivision||"";
+    return n||null;
+  }catch(e){ return null; }
+}
+function wxSetLoc(o){ WX=Object.assign({},WX_DEF,o); store.set("wxLoc",WX); }
+function wxGps(){
+  return new Promise(res=>{
+    try{
+      if(!navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),()=>res(null),{enableHighAccuracy:false,timeout:10000,maximumAge:15*60*1000});
+    }catch(e){ res(null); }
+  });
+}
+async function wxLocate(force){
+  if(WX.src==="manual"&&!force) return;
+  const g=await wxGps();
+  if(g){
+    const moved=!(WX.src==="gps"&&Math.abs(WX.lat-g.lat)<0.02&&Math.abs(WX.lon-g.lon)<0.02);
+    const nm=moved||!WX.name?(await wxPlaceName(g.lat,g.lon)):WX.name;
+    wxSetLoc({lat:Number(g.lat.toFixed(4)),lon:Number(g.lon.toFixed(4)),name:nm||WX.name||"현재 위치",src:"gps",at:Date.now()});
+    return;
+  }
+  if(WX.src==="gps"&&Date.now()-(WX.at||0)<24*3600*1000) return;
+  try{
+    const j=await wxJson("https://get.geojs.io/v1/ip/geo.json");
+    const lat=Number(j.latitude), lon=Number(j.longitude); if(!isFinite(lat)||!isFinite(lon)) return;
+    const nm=await wxPlaceName(lat,lon);
+    wxSetLoc({lat:Number(lat.toFixed(4)),lon:Number(lon.toFixed(4)),name:nm||j.city||"현재 위치",src:"ip",at:Date.now()});
   }catch(e){}
 }
-function wxInit(){
+async function wxSearch(q){
+  const tries=[]; const add=t=>{ t=t.trim(); if(t.length>=2&&tries.indexOf(t)<0) tries.push(t); };
+  const cut=t=>t.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동)$/,"");
+  add(q); add(cut(q)); q.split(/\s+/).reverse().forEach(w=>{ add(w); add(cut(w)); });
+  for(const t of tries){
+    for(const cc of ["KR",""]){
+      try{
+        const j=await wxJson("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(t)+WXA+"count=1"+WXA+"language=ko"+(cc?WXA+"countryCode="+cc:""));
+        const r=j&&j.results&&j.results[0]; if(r) return {lat:r.latitude,lon:r.longitude,name:r.name};
+      }catch(e){}
+    }
+  }
+  return null;
+}
+async function wxChangeLoc(){
+  const a=window.prompt("날씨를 볼 지역을 바꿉니다.\n\n· 지역 이름을 쓰면 그 지역으로 고정합니다. (예: 양산, 김해, 해운대)\n· 비워 두고 확인을 누르면 지금 있는 곳(GPS)을 다시 찾습니다.\n\n지금: "+WX.name+(WX.src==="manual"?" (직접 지정)":WX.src==="gps"?" (현재 위치)":WX.src==="ip"?" (대략적인 위치)":""),"");
+  if(a===null) return;
+  const q=a.trim();
+  if(!q){ WX.src="auto"; store.set("wxLoc",WX); await wxLocate(true); wxLoad(); return; }
+  const r=await wxSearch(q);
+  if(!r){ window.alert("'"+q+"' 지역을 찾지 못했습니다. 시·군·구 이름으로 다시 적어 주세요."); return; }
+  wxSetLoc({lat:r.lat,lon:r.lon,name:r.name,src:"manual",at:Date.now()}); wxLoad();
+}
+async function wxLoad(skipLocate){
+  try{
+    if(!skipLocate) await wxLocate(false);
+    const ll="latitude="+WX.lat+WXA+"longitude="+WX.lon+WXA+"timezone=Asia%2FSeoul";
+    const f=await wxJson("https://api.open-meteo.com/v1/forecast?"+ll+WXA+"current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m"+WXA+"hourly=temperature_2m"+WXA+"daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset,uv_index_max"+WXA+"wind_speed_unit=ms"+WXA+"past_days=1"+WXA+"forecast_days=10");
+    let aq=null; try{ aq=await wxJson("https://air-quality-api.open-meteo.com/v1/air-quality?"+ll+WXA+"current=pm10,pm2_5,uv_index"); }catch(e){}
+    WXD={at:Date.now(),name:WX.name,lat:WX.lat,lon:WX.lon,f:f,aq:aq&&aq.current?aq.current:null};
+    store.set("wx2",WXD); wxRefresh();
+  }catch(e){}
+}
+function wxToday(){
+  if(!WXD||!WXD.f||!WXD.f.daily) return null;
+  const f=WXD.f, c=f.current||{}, dl=f.daily, k=wxKey(new Date()), i=dl.time.indexOf(k); if(i<0) return null;
+  let diff=null;
+  try{ const y=new Date(); y.setDate(y.getDate()-1); const hk=wxKey(y)+"T"+String(c.time).slice(11,13)+":00"; const j=f.hourly.time.indexOf(hk); if(j>=0) diff=c.temperature_2m-f.hourly.temperature_2m[j]; }catch(e){}
+  return {t:c.temperature_2m,c:c.weather_code,fl:c.apparent_temperature,rh:c.relative_humidity_2m,ws:c.wind_speed_10m,wd:c.wind_direction_10m,hi:dl.temperature_2m_max[i],lo:dl.temperature_2m_min[i],p:dl.precipitation_probability_max?dl.precipitation_probability_max[i]:null,ss:dl.sunset?String(dl.sunset[i]).slice(11,16):"",uv:WXD.aq&&WXD.aq.uv_index!=null?WXD.aq.uv_index:(dl.uv_index_max?dl.uv_index_max[i]:null),pm10:WXD.aq?WXD.aq.pm10:null,pm25:WXD.aq?WXD.aq.pm2_5:null,diff:diff,time:String(c.time||"").slice(11,16)};
+}
+function wxShow(){
   const b=document.getElementById("wx"); if(!b) return;
-  b.addEventListener("click",e=>{ e.stopPropagation(); window.open("https://search.naver.com/search.naver?query="+encodeURIComponent(WX.name+" 날씨"),"_blank","noopener"); });
-  const c=store.get("wx",null); if(c&&Date.now()-c.at<3*3600*1000) wxShow(c);
+  const w=wxToday(); if(!w){ b.hidden=true; return; }
+  const ic=wxInfo(w.c);
+  b.innerHTML=ic[0]+" "+Math.round(w.t)+"°<span class=\"hl\"> ("+Math.round(w.hi)+"°/"+Math.round(w.lo)+"°)</span>";
+  const t=WXD.name+" 오늘 날씨: "+ic[1]+", 지금 "+Math.round(w.t)+"°, 최고 "+Math.round(w.hi)+"° / 최저 "+Math.round(w.lo)+"°"+(w.p!=null?", 강수확률 "+w.p+"%":"")+" · 누르면 자세한 날씨 보기";
+  b.title=t; b.setAttribute("aria-label",t); b.hidden=false;
+}
+function wxCardHtml(d){
+  if(!WXD||!WXD.f||!WXD.f.daily) return "";
+  const k=wxKey(d), today=wxKey(new Date());
+  const loc="<button type=\"button\" class=\"wxloc\" data-wxloc title=\"날씨 지역 바꾸기\">📍 "+esc(WXD.name)+" ▾</button>";
+  const more="<a href=\"#\" data-wxmore>네이버 날씨 자세히 ›</a>";
+  if(k===today){
+    const w=wxToday(); if(!w) return "";
+    const ic=wxInfo(w.c), p10=wxGrade("pm10",w.pm10), p25=wxGrade("pm25",w.pm25), uv=wxGrade("uv",w.uv);
+    const df=w.diff==null?"":(Math.abs(w.diff)<0.05?"어제와 같음":"어제보다 "+wxNum(Math.abs(w.diff),1)+"° "+(w.diff>0?"↑":"↓"));
+    const tile=(l,v,c)=>"<div class=\"wxb"+(c==="ss"?" ss":"")+"\"><span>"+l+"</span><b class=\""+c+"\">"+v+"</b></div>";
+    return "<div class=\"wxc\"><div class=\"wxh\"><span class=\"wxt\">오늘 날씨</span>"+loc+"</div>"+
+      "<div class=\"wxm\"><span class=\"wxi\">"+ic[0]+"</span><span class=\"wxdeg\">"+wxNum(w.t,1)+"°</span></div>"+
+      (df?"<div class=\"wxdf\">"+df+"</div>":"")+"<div class=\"wxs\">"+ic[1]+"</div>"+
+      "<div class=\"wxe\">체감 <b>"+wxNum(w.fl,1)+"°</b> · 습도 <b>"+Math.round(w.rh)+"%</b> · "+wxDir(w.wd)+" <b>"+wxNum(w.ws,1)+"m/s</b></div>"+
+      "<div class=\"wxe\">최고 <b>"+Math.round(w.hi)+"°</b> / 최저 <b>"+Math.round(w.lo)+"°</b>"+(w.p!=null?" · 강수확률 <b>"+w.p+"%</b>":"")+"</div>"+
+      "<div class=\"wxg\">"+tile("미세먼지",p10[0],p10[1])+tile("초미세먼지",p25[0],p25[1])+tile("자외선",uv[0],uv[1])+tile("일몰",w.ss||"-","ss")+"</div>"+
+      "<div class=\"wxf\">"+more+"<small>"+(w.time?w.time+" 기준":"")+"</small></div></div>";
+  }
+  const dl=WXD.f.daily, i=dl.time.indexOf(k); if(i<0||k<today) return "";
+  const ic=wxInfo(dl.weather_code[i]);
+  return "<div class=\"wxc sm\"><div class=\"wxh\"><span class=\"wxt\">이 날 날씨 예보</span>"+loc+"</div>"+
+    "<div class=\"wxm\"><span class=\"wxi\">"+ic[0]+"</span><span class=\"wxs\">"+ic[1]+"</span></div>"+
+    "<div class=\"wxe\">최고 <b>"+Math.round(dl.temperature_2m_max[i])+"°</b> / 최저 <b>"+Math.round(dl.temperature_2m_min[i])+"°</b>"+(dl.precipitation_probability_max&&dl.precipitation_probability_max[i]!=null?" · 강수확률 <b>"+dl.precipitation_probability_max[i]+"%</b>":"")+"</div>"+
+    "<div class=\"wxf\">"+more+"</div></div>";
+}
+function wxCard(box,d){
+  if(!box) return;
+  box.dataset.wxday=wxKey(d);
+  const h=wxCardHtml(d); box.innerHTML=h; box.hidden=!h;
+  if(!box.dataset.wxb){ box.dataset.wxb="1";
+    box.addEventListener("click",e=>{
+      if(e.target.closest("[data-wxloc]")){ e.preventDefault(); e.stopPropagation(); wxChangeLoc(); return; }
+      if(e.target.closest("[data-wxmore]")){ e.preventDefault(); e.stopPropagation(); wxNaver(); }
+    });
+  }
+}
+function wxRefresh(){
+  wxShow();
+  document.querySelectorAll("[data-wxday]").forEach(el=>{ const p=el.dataset.wxday.split("-").map(Number); wxCard(el,new Date(p[0],p[1]-1,p[2])); });
+}
+function wxInit(){
+  const b=document.getElementById("wx");
+  if(b) b.addEventListener("click",e=>{ e.stopPropagation(); wxNaver(); });
+  if(WXD&&Date.now()-WXD.at<3*3600*1000) wxShow();
   wxLoad(); setInterval(wxLoad,30*60*1000);
 }
 setTimeout(()=>{ try{ wxInit(); }catch(e){} },0);
@@ -1203,9 +1342,11 @@ function renderPreview(){
     <div class="pnav"><button class="btn" id="pPrev" aria-label="전날">◀</button><div class="pdate">${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일${holidayName(d)?` <span class="phol">${esc(holidayName(d))}</span>`:""}${sent[keyOf(d)]?` <span class="small" style="color:var(--accent)">✓ 복사함</span>`:""}</div><button class="btn" id="pNext" aria-label="다음날">▶</button></div>
     ${h.exact&&ev.tag?`<span class="ptag">${esc(ev.tag)}</span>`:""}
     <div class="sec schsec"><div class="lab">📋 이 날 일정</div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea></div>
+    <div id="pWx" hidden></div>
     <div id="pRich"></div>
 `;
   const pr=$("pRich"); const fillRich=()=>{ pr.innerHTML=richInfo(d); bindRich(pr,fillRich); }; fillRich();
+  try{ wxCard($("pWx"),d); }catch(e){}
   const ps=$("pSch"); ps.value=getSch(d);
   numberize(ps,()=>{ setSch(d,ps.value); refreshCell(d); }); colorBarFor(ps);
   chkRender($("pChk"),ps,d,null);
