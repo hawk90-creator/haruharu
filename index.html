@@ -51,6 +51,10 @@ button{cursor:pointer}
 #dv .top button,#dv .top input,#dv .top label{-webkit-app-region:no-drag;app-region:no-drag}
 #dv .top .l,#dv .top .r{display:flex;gap:6px;align-items:center}
 #dv .top .r{justify-content:flex-end;flex-wrap:wrap}
+.wx{cursor:pointer;white-space:nowrap}
+.wx[hidden]{display:none!important}
+@media (max-width:1250px){#dv .wx .hl{display:none}#dv .top .alpha{font-size:0}#dv .top .alpha #alphaV{display:none}}
+
 #dv .top .l b{font-size:17px;min-width:116px;text-align:center}
 #dv .top .c{font-size:15px}
 .alpha{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
@@ -97,6 +101,7 @@ button{cursor:pointer}
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
+      <button class="ib wx" id="wx" type="button" hidden></button>
       <label class="alpha" title="달력 배경의 진하기">투명도 <input type="range" id="alpha" min="10" max="90" step="5"> <span id="alphaV"></span></label>
       <span class="sync" id="dSync"><i></i><span>연결 중…</span></span>
       <button class="ib hidden" id="installBtn">PC 앱으로 설치</button>
@@ -865,6 +870,35 @@ async function gsWrite(key){
     setTimeout(()=>gsWrite(key),5000);
   }
 }
+const WX_SHORT=false;
+/* ===================== 오늘의 날씨 (Open-Meteo, 거제) ===================== */
+const WX={lat:34.88,lon:128.62,name:"거제"};
+function wxInfo(c){
+  const T=[[0,"☀️","맑음"],[1,"🌤️","대체로 맑음"],[2,"⛅","구름 조금"],[3,"☁️","흐림"],[45,"🌫️","안개"],[48,"🌫️","안개"],[51,"🌦️","이슬비"],[53,"🌦️","이슬비"],[55,"🌦️","이슬비"],[56,"🌧️","어는 비"],[57,"🌧️","어는 비"],[61,"🌧️","비"],[63,"🌧️","비"],[65,"🌧️","강한 비"],[66,"🌧️","어는 비"],[67,"🌧️","어는 비"],[71,"🌨️","눈"],[73,"🌨️","눈"],[75,"❄️","많은 눈"],[77,"🌨️","싸락눈"],[80,"🌦️","소나기"],[81,"🌧️","소나기"],[82,"⛈️","강한 소나기"],[85,"🌨️","눈 소나기"],[86,"🌨️","눈 소나기"],[95,"⛈️","뇌우"],[96,"⛈️","뇌우·우박"],[99,"⛈️","뇌우·우박"]];
+  const f=T.find(x=>x[0]===c); return f?[f[1],f[2]]:["🌡️","날씨"];
+}
+function wxShow(w){
+  const b=document.getElementById("wx"); if(!b||!w) return;
+  const [ic,nm]=wxInfo(w.c);
+  b.innerHTML=`${ic} ${Number(w.t)}°<span class="hl"> (${Number(w.hi)}°/${Number(w.lo)}°)</span>`;
+  const t=`${WX.name} 오늘 날씨: ${nm}, 지금 ${w.t}°, 최고 ${w.hi}° / 최저 ${w.lo}°${w.p!=null?`, 강수확률 ${w.p}%`:""} · 누르면 자세한 날씨 보기`;
+  b.title=t; b.setAttribute("aria-label",t); b.hidden=false;
+}
+async function wxLoad(){
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${WX.lat}&longitude=${WX.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1`;
+    const r=await fetch(u); if(!r.ok) return; const j=await r.json();
+    const w={t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),p:(j.daily.precipitation_probability_max||[null])[0],at:Date.now()};
+    store.set("wx",w); wxShow(w);
+  }catch(e){}
+}
+function wxInit(){
+  const b=document.getElementById("wx"); if(!b) return;
+  b.addEventListener("click",e=>{ e.stopPropagation(); window.open("https://search.naver.com/search.naver?query="+encodeURIComponent(WX.name+" 날씨"),"_blank","noopener"); });
+  const c=store.get("wx",null); if(c&&Date.now()-c.at<3*3600*1000) wxShow(c);
+  wxLoad(); setInterval(wxLoad,30*60*1000);
+}
+try{ wxInit(); }catch(e){}
 function offerMigration(){
   if(offerMigration.done) return; offerMigration.done=true;
   const old=store.get("schedules",null); if(!old||store.get("migrated",false)) return;

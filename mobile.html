@@ -132,6 +132,9 @@
   .calwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
   .calhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .calt{text-align:center}
+  .wx{cursor:pointer;white-space:nowrap}
+  .wx[hidden]{display:none!important}
+  @media (max-width:1250px){#dv .wx .hl{display:none}#dv .top .alpha{font-size:0}#dv .top .alpha #alphaV{display:none}}
   #calTitle{font-size:26px;font-weight:800;color:var(--accent);letter-spacing:-0.5px}
   .btn.nav{min-width:48px;min-height:44px;font-size:16px}
   .calbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
@@ -288,6 +291,9 @@
     #cal .day .lu i{font-style:normal}
     #cal .day.sun .lu i,#cal .day.sat .lu i{display:none}
     #cal .day .lu{font-size:10px}
+    #cal .day .lu:not(.tm){display:none!important}
+    .calt .wx{display:block;margin:2px auto 0;border:0;background:transparent;color:var(--sub);font:inherit;font-size:12.5px;padding:2px 6px;border-radius:8px}
+    .calt .wx:active{background:#efe6d2}
     #cal .day.other .chip{opacity:.6}
     #preview{position:fixed!important;left:0;right:0;bottom:0;z-index:30;margin:0!important;max-height:74vh;overflow:auto;border-radius:18px 18px 0 0!important;
       box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .22s ease;padding-bottom:calc(16px + env(safe-area-inset-bottom))!important}
@@ -310,7 +316,7 @@
     <div class="card calmain">
       <div class="calhead">
         <button class="btn nav" id="mPrev" aria-label="이전 달">◀</button>
-        <div class="calt"><div id="calTitle"></div><div class="small" id="calTheme"></div></div>
+        <div class="calt"><div id="calTitle"></div><div class="small" id="calTheme"></div><button class="wx" id="wx" type="button" hidden></button></div>
         <button class="btn nav" id="mNext" aria-label="다음 달">▶</button>
       </div>
       <div class="calbar"><div class="hint">날짜를 누르면 그날 일정을 보고 적을 수 있습니다.</div><button class="btn" id="mToday">오늘</button></div>
@@ -753,6 +759,35 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 
+const WX_SHORT=true;
+/* ===================== 오늘의 날씨 (Open-Meteo, 거제) ===================== */
+const WX={lat:34.88,lon:128.62,name:"거제"};
+function wxInfo(c){
+  const T=[[0,"☀️","맑음"],[1,"🌤️","대체로 맑음"],[2,"⛅","구름 조금"],[3,"☁️","흐림"],[45,"🌫️","안개"],[48,"🌫️","안개"],[51,"🌦️","이슬비"],[53,"🌦️","이슬비"],[55,"🌦️","이슬비"],[56,"🌧️","어는 비"],[57,"🌧️","어는 비"],[61,"🌧️","비"],[63,"🌧️","비"],[65,"🌧️","강한 비"],[66,"🌧️","어는 비"],[67,"🌧️","어는 비"],[71,"🌨️","눈"],[73,"🌨️","눈"],[75,"❄️","많은 눈"],[77,"🌨️","싸락눈"],[80,"🌦️","소나기"],[81,"🌧️","소나기"],[82,"⛈️","강한 소나기"],[85,"🌨️","눈 소나기"],[86,"🌨️","눈 소나기"],[95,"⛈️","뇌우"],[96,"⛈️","뇌우·우박"],[99,"⛈️","뇌우·우박"]];
+  const f=T.find(x=>x[0]===c); return f?[f[1],f[2]]:["🌡️","날씨"];
+}
+function wxShow(w){
+  const b=document.getElementById("wx"); if(!b||!w) return;
+  const [ic,nm]=wxInfo(w.c);
+  b.innerHTML=`${ic} ${Number(w.t)}°<span class="hl"> (${Number(w.hi)}°/${Number(w.lo)}°)</span>`;
+  const t=`${WX.name} 오늘 날씨: ${nm}, 지금 ${w.t}°, 최고 ${w.hi}° / 최저 ${w.lo}°${w.p!=null?`, 강수확률 ${w.p}%`:""} · 누르면 자세한 날씨 보기`;
+  b.title=t; b.setAttribute("aria-label",t); b.hidden=false;
+}
+async function wxLoad(){
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${WX.lat}&longitude=${WX.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1`;
+    const r=await fetch(u); if(!r.ok) return; const j=await r.json();
+    const w={t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),p:(j.daily.precipitation_probability_max||[null])[0],at:Date.now()};
+    store.set("wx",w); wxShow(w);
+  }catch(e){}
+}
+function wxInit(){
+  const b=document.getElementById("wx"); if(!b) return;
+  b.addEventListener("click",e=>{ e.stopPropagation(); window.open("https://search.naver.com/search.naver?query="+encodeURIComponent(WX.name+" 날씨"),"_blank","noopener"); });
+  const c=store.get("wx",null); if(c&&Date.now()-c.at<3*3600*1000) wxShow(c);
+  wxLoad(); setInterval(wxLoad,30*60*1000);
+}
+setTimeout(()=>{ try{ wxInit(); }catch(e){} },0);
 /* ======================= 상태 ======================= */
 let cur = new Date(); cur.setHours(0,0,0,0);
 let offsets = {quote:0,idiom:0,proverb:0,history:0};
@@ -1177,6 +1212,14 @@ function renderPreview(){
   ps.addEventListener("blur",()=>chkRender($("pChk"),ps,d,null,true));
   const stepDay=n=>{ const t=new Date(sel); t.setDate(t.getDate()+n); sel=t; calY=t.getFullYear(); calM=t.getMonth(); renderCal(); const b=$(n<0?"pPrev":"pNext"); if(b) b.focus(); };
   $("pClose").onclick=()=>document.body.classList.remove("sheet");
+  if(!$("preview").dataset.tapclose){ $("preview").dataset.tapclose="1";
+    $("preview").addEventListener("click",e=>{
+      if(!document.body.classList.contains("sheet")) return;
+      if(e.target.closest('input,textarea,select,button,label,a,summary,[contenteditable],.cbar,.pal,.cwrap,.row,[role="toolbar"]')) return;
+      const s=window.getSelection?String(window.getSelection()):""; if(s.trim()) return;
+      document.body.classList.remove("sheet");
+    });
+  }
   $("pPrev").onclick=()=>stepDay(-1); $("pNext").onclick=()=>stepDay(1);
 }
 
