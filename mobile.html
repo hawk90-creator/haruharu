@@ -1180,7 +1180,7 @@ function lunar(d){
   try{
     const p=LF.formatToParts(new Date(d.getFullYear(),d.getMonth(),d.getDate(),12));
     let m=(p.find(x=>x.type==="month")||{}).value||"", dd=(p.find(x=>x.type==="day")||{}).value||"";
-    const leap=/[^0-9]/.test(m); m=m.replace(/[^0-9]/g,"");
+    const leap=/[^0-9]/.test(m); m=m.replace(/[^0-9]/g,"").replace(/^0+(?=[0-9])/,""); dd=dd.replace(/[^0-9]/g,"").replace(/^0+(?=[0-9])/,"");
     return m&&dd?`${leap?"윤":""}${m}.${dd}`:"";
   }catch(e){ return ""; }
 }
