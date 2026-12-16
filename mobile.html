@@ -325,13 +325,25 @@
     .sheetbar .grab{width:44px;height:5px;border-radius:3px;background:#d8cfb8;margin-left:calc(50% - 22px)}
     .sheetbar .btn{min-height:34px;padding:2px 12px;font-size:13px}
   }
+
+  #addApp{background:#2f5d50;color:#fff;border-color:#2f5d50}
+  #instSheet{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+  #instSheet[hidden]{display:none}
+  #instSheet .card{background:#fffdf8;color:#2b2a27;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
+  #instSheet h3{margin:0 0 4px;font-size:18px;color:#2f5d50}
+  #instSheet .who{font-size:12.5px;color:#6d6a63;margin:0 0 10px}
+  #instSheet ol{margin:6px 0 10px;padding-left:22px;font-size:15px;line-height:1.65}
+  #instSheet b.k{display:inline-block;background:#eef3ef;border:1px solid #cfdcd4;border-radius:6px;padding:0 6px;font-weight:700}
+  #instSheet .tip{font-size:13px;color:#6d6a63;background:#f6f3ec;border-radius:10px;padding:8px 10px;margin:6px 0 12px;line-height:1.5}
+  #instSheet .acts{display:flex;gap:8px;justify-content:flex-end}
+  #instSheet .acts .btn{min-height:42px;padding:6px 16px;font-size:15px}
 </style>
 </head>
 <body>
 <header>
   <h1>☀️ 하루하루를 열심히</h1>
   <p>날짜를 눌러 일정을 적어 두면, 그날의 일정과 좋은 말·사자성어·역사 이야기로 선생님들께 보낼 아침 메시지를 만들어 드립니다.</p>
-  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="toDesk">데스크탑 화면</button></div>
+  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
 </header>
 <div class="wrap">
 <section id="calView">
@@ -1541,6 +1553,58 @@ $("toDesk").onclick=()=>{ if(PARENT) PARENT.postMessage({type:"hh-mode",mode:"de
 if(PARENT) PARENT.postMessage({type:"hh-ready"},"*");
 else { schedules=store.get("m_schedules",{}); $("syncLine").className="sync local"; $("syncLine").textContent="● 이 기기에만 저장"; $("toDesk").hidden=true; }
 
+
+/* ===== 앱으로 추가(홈 화면에 추가) ===== */
+(function(){
+  const btn=$("addApp");
+  const sheet=document.createElement("div"); sheet.id="instSheet"; sheet.hidden=true; sheet.setAttribute("role","dialog"); sheet.setAttribute("aria-modal","true"); sheet.setAttribute("aria-label","앱으로 추가하는 방법");
+  const card=document.createElement("div"); card.className="card"; card.id="instCard"; sheet.appendChild(card); document.body.appendChild(sheet);
+  const ua=navigator.userAgent||"";
+  const isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const inApp=/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
+  const sam=/SamsungBrowser/i.test(ua), iosChrome=/CriOS/i.test(ua), android=/Android/i.test(ua);
+  const mob=isIOS||android;
+  let standalone=false, canPrompt=false, localBip=null;
+  try{ standalone=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true; }catch(e){}
+  function show(){ btn.hidden=standalone; }
+  const K=t=>`<b class="k">${t}</b>`;
+  function guide(){
+    let who="", steps=[], tip="";
+    if(inApp){ who="지금은 카카오톡 같은 앱 안의 화면입니다";
+      steps=[`오른쪽 위(또는 아래)의 ${K("⋮")} 또는 ${K("⋯")} 메뉴를 누릅니다.`,`${K(isIOS?"Safari로 열기":"다른 브라우저로 열기")}를 누릅니다.`,`새로 열린 ${isIOS?"Safari":"크롬"}에서 이 ${K("📲 앱으로 추가")} 단추를 다시 누르세요.`];
+      tip="앱 안의 화면에서는 홈 화면에 추가할 수 없습니다."; }
+    else if(isIOS&&iosChrome){ who="아이폰 크롬";
+      steps=[`주소창 오른쪽의 공유 단추 ${K("□↑")}를 누릅니다. (안 보이면 아래 ${K("⋯")} → ${K("공유")})`,`목록을 위로 올려 ${K("홈 화면에 추가")}를 누릅니다.`,`이름을 확인하고 오른쪽 위 ${K("추가")}를 누릅니다.`];
+      tip="아이콘으로 열 때 로그인이 반복되면 Safari에서 추가하는 방법이 더 편합니다."; }
+    else if(isIOS){ who="아이폰 Safari";
+      steps=[`화면 아래 ${K("⋯")}를 누르고 ${K("공유")}를 누릅니다. (공유 단추 ${K("□↑")}가 바로 보이면 그걸 눌러도 됩니다)`,`목록을 위로 올려 ${K("홈 화면에 추가")}를 누릅니다.`,`${K("웹 앱으로 열기")}는 켠 채로 오른쪽 위 ${K("추가")}를 누릅니다.`];
+      tip="아이콘으로 열었을 때 구글 로그인이 반복되면, 아이콘을 지우고 「웹 앱으로 열기」를 끈 채 다시 추가하세요."; }
+    else if(sam){ who="삼성 인터넷";
+      steps=[`아래쪽 ${K("≡")} 메뉴를 누릅니다.`,`${K("현재 페이지 추가")} 또는 ${K("페이지 추가")}를 누릅니다.`,`${K("홈 화면")}을 고르고 ${K("추가")}를 누릅니다.`]; }
+    else if(android){ who="안드로이드 크롬";
+      steps=[`오른쪽 위 ${K("⋮")}를 누릅니다.`,`${K("홈 화면에 추가")}를 누릅니다.`,`${K("설치")} 또는 ${K("바로가기 만들기")}를 고르고 ${K("추가")}를 누릅니다.`]; }
+    else { who="컴퓨터 크롬";
+      steps=[`주소창 오른쪽에 설치 아이콘이 보이면 눌러 ${K("설치")}합니다.`,`안 보이면 오른쪽 위 ${K("⋮")} → ${K("저장 및 공유")} → ${K("바로가기 만들기")}를 누릅니다.`,`${K("창으로 열기")}에 체크하고 ${K("만들기")}를 누릅니다.`]; }
+    card.innerHTML=`<h3>📲 앱으로 추가하기</h3><p class="who">${who}</p><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol>${tip?`<div class="tip">${tip}</div>`:""}<div class="acts"><button class="btn" id="instClose" type="button">닫기</button></div>`;
+    $("instClose").onclick=()=>{ sheet.hidden=true; };
+    sheet.hidden=false;
+  }
+  sheet.addEventListener("click",e=>{ if(e.target===sheet) sheet.hidden=true; });
+  btn.onclick=()=>{
+    if(localBip){ const p=localBip; localBip=null; p.prompt(); p.userChoice.then(c=>{ if(c&&c.outcome==="accepted"){ standalone=true; show(); } }).catch(()=>{}); return; }
+    if(canPrompt&&PARENT){ PARENT.postMessage({type:"hh-install"},"*"); return; }
+    guide();
+  };
+  window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); localBip=e; });
+  window.addEventListener("message",e=>{
+    if(!PARENT||e.source!==PARENT) return; const m=e.data||{};
+    if(m.type==="hh-env"){ if(m.standalone) standalone=true; canPrompt=!!m.canPrompt; show(); }
+    else if(m.type==="hh-install-done"){ if(m.accepted){ standalone=true; show(); } }
+    else if(m.type==="hh-install-guide"){ canPrompt=false; guide(); }
+  });
+  window.HH_GUIDE=guide;
+  show();
+})();
 render();
 document.body.classList.add("cal-mode");
 renderCal();
