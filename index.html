@@ -1217,7 +1217,6 @@ function richInfo(d){
   <div class="ri-more-row"><button type="button" class="ri-more" data-ri-more>다른 글 보기</button></div>
   <section><h4>📖 좋은 말</h4>${quotes.map(q=>`<div class="ri-q"><p>“${esc(q.t)}”</p>${q.b?`<span class="ri-by">— ${esc(q.b)}</span>`:""}${q.n?`<small>${esc(q.n)}</small>`:""}</div>`).join("")}</section>
   <section><h4>🗣 오늘의 영어 회화</h4><div class="ri-cvt">${esc(cv.t)}</div>${cv.d.map(l=>`<div class="ri-en"><b>${esc(l[0])}</b><span>${esc(l[1])}</span><small>${esc(l[2])}</small></div>`).join("")}<div class="ri-o">💡 핵심 표현 <b>${esc(cv.k)}</b> · ${esc(cv.tip)}</div></section>
-  <section><h4>✝️ 오늘의 성경 말씀</h4><div class="ri-q"><p class="ri-vs">“${esc(vs.v)}”</p><span class="ri-by">— ${esc(vs.r)} (개역한글)</span><small>${esc(vs.n)}</small></div></section>
   <section><h4>🀄 사자성어</h4>${idioms.map(i=>`<div class="ri-i"><div class="ri-ih"><b>${esc(i.k)}</b><em>${esc(i.h)}</em></div><p>${esc(i.m)}</p>${i.o?`<div class="ri-o">📜 유래 · ${esc(i.o)}</div>`:""}<small>${esc(i.a)}</small></div>`).join("")}</section>
   <section><h4>📚 오늘의 우화·동화</h4><div class="ri-f"><div class="ri-ih"><b>${esc(fb.t)}</b><span class="ri-by">${esc(fb.src)}</span></div><p>${esc(fb.s)}</p><div class="ri-o">💡 ${esc(fb.l)}</div></div></section>
   <section><h4>💬 속담·격언</h4>${provs.map(p=>`<div class="ri-p"><b>${esc(p.t)}</b><small>${esc(p.n)}</small></div>`).join("")}</section>
