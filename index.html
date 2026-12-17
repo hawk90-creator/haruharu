@@ -97,7 +97,7 @@ button{cursor:pointer}
 #dgrid .wk{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);background:var(--glass2);border:1px solid var(--line);border-top:0;margin-left:6px}
 #dgrid .wk0{}
 .dc{position:relative;background:var(--glass);border:1px solid var(--line);border-top:0;border-left:0;padding:3px 5px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
-.dc:hover{background:rgba(255,255,255,calc(var(--a)*.25))}
+.dc:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.9)}
 .dc.we{background:var(--wkend)}
 .dc.other{opacity:.6}
 .dc .hd{display:flex;gap:6px;align-items:baseline;font-size:12.5px;white-space:nowrap;overflow:hidden;padding:0 2px}
@@ -107,12 +107,15 @@ button{cursor:pointer}
 .dc .hd .lu{color:var(--lunar);opacity:.9}
 .dc .hd .hn{color:var(--memo);font-weight:600}
 .dc .hd .tm{color:var(--term)}
+@media(max-width:1300px){.dc .hd{gap:4px}.dc .hd .op{font-size:10px;padding:0 4px}}
+.dc .hd .op{flex:none;align-self:center;font-size:11px;line-height:1.25;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer;text-shadow:none}
+.dc .hd .op:hover{background:rgba(255,255,255,.25)}
 .dc .hd.first{background:rgba(0,0,0,.35);margin:-3px -5px 2px;padding:2px 7px}
 .dc ol{margin:2px 0 0;padding:0 2px;list-style:none;font-size:12.5px;line-height:1.38;overflow:hidden;flex:1}
 .dc ol li{margin:0 0 1px}
 .dc .more{font-size:11px;color:var(--sub)}
 .dc.today{box-shadow:inset 0 0 0 2px #fff,0 0 14px rgba(255,255,255,.6);z-index:2}
-.dc.sel{background:rgba(255,255,255,calc(var(--a)*.3))}
+.dc.sel:not(.ied){background:rgba(255,255,255,calc(var(--a)*.3))}
 .appbar{display:flex;gap:6px;align-items:center}
 </style>
 <section id="dv" class="hidden">
@@ -169,7 +172,7 @@ button{cursor:pointer}
 .dc ol li:hover{background:rgba(255,255,255,.12)}
 .dc ol li[draggable]{cursor:grab}
 .dc.ied{cursor:text;box-shadow:inset 0 0 0 2px #f2c14e}
-.dc .ied-ta{flex:1;min-height:0;width:100%;box-sizing:border-box;margin:2px 0 0;padding:2px 4px;border:0;border-radius:4px;background:rgba(255,255,255,.10);color:inherit;caret-color:#fff;font:inherit;font-size:12.5px;line-height:1.38;resize:none;outline:none}
+.dc .ied-ta{flex:1;min-height:0;width:100%;box-sizing:border-box;margin:2px 0 0;padding:2px 4px;border:0;border-radius:4px;background:transparent;color:inherit;caret-color:#fff;font:inherit;font-size:12.5px;line-height:1.38;resize:none;outline:none}
 .dc .ied-ta::placeholder{color:rgba(255,255,255,.55)}
 .dc ol li.cl{color:var(--c);font-weight:700}
 .cbtn{width:22px;height:22px;border-radius:50%;flex:none;cursor:pointer;background:var(--c);border:2px solid rgba(128,128,128,.55);padding:0}
@@ -1257,11 +1260,11 @@ function monthCells(){
 }
 function dHead(d){
   const lu=lunar(d), hn=holidayName(d)||memoName(d), tm=termName(d), first=d.getDate()===1;
-  return `<div class="hd${first?" first":""}"><span class="n">${first?`${d.getMonth()+1}월`:d.getDate()}</span>${hn?`<span class="hn">${esc(hn)}</span>`:""}${tm?`<span class="tm">${esc(tm)}</span>`:""}${lu?`<span class="lu">(음)${esc(lu)}</span>`:""}</div>`;
+  return `<div class="hd${first?" first":""}"><span class="n">${first?`${d.getMonth()+1}월`:d.getDate()}</span>${hn?`<span class="hn">${esc(hn)}</span>`:""}${tm?`<span class="tm">${esc(tm)}</span>`:""}${lu?`<span class="lu">(음)${esc(lu)}</span>`:""}<button type="button" class="op" data-open title="이 날 일정 창 열기">일정보기</button></div>`;
 }
 function dCellInner(d){
   const it=itemsOf(d);
-  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="두 번 누르면 바로 쓰기·고치기 · 날짜를 누르면 큰 일정 창 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}</ol>`;
+  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="두 번 누르면 바로 쓰기·고치기 · 「일정보기」를 누르면 큰 일정 창 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}</ol>`;
 }
 function renderDesktop(){
   if(ie){ ieSave(); ie=null; }
@@ -1382,8 +1385,8 @@ function ieStart(c){
   ta.addEventListener("blur",()=>setTimeout(()=>{ if(ie&&ie.ta===ta&&document.activeElement!==ta) ieEnd(); },0));
   ta.focus(); const L=ta.value.length; ta.setSelectionRange(L,L);
 }
-$("dgrid").addEventListener("click",e=>{ const c=e.target.closest(".dc"); if(!c||e.target.closest(".ied-ta")) return; if(e.target.closest(".hd")){ openDlg(fromKey(c.dataset.k)); return; } if(!(ie&&ie.cell===c)) selectDesktop(fromKey(c.dataset.k),false); });
-$("dgrid").addEventListener("dblclick",e=>{ const c=e.target.closest(".dc"); if(!c||e.target.closest(".ied-ta")||e.target.closest(".hd")) return; ieStart(c); });
+$("dgrid").addEventListener("click",e=>{ const c=e.target.closest(".dc"); if(!c||e.target.closest(".ied-ta")) return; if(e.target.closest("[data-open]")){ openDlg(fromKey(c.dataset.k)); return; } if(!(ie&&ie.cell===c)) selectDesktop(fromKey(c.dataset.k),false); });
+$("dgrid").addEventListener("dblclick",e=>{ const c=e.target.closest(".dc"); if(!c||e.target.closest(".ied-ta")||e.target.closest("[data-open]")) return; ieStart(c); });
 $("dgrid").addEventListener("keydown",e=>{
   const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
   if(mv){ e.preventDefault(); const d=new Date(sel); d.setDate(d.getDate()+mv);
