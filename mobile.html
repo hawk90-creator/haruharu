@@ -337,7 +337,7 @@
   #instSheet .tip{font-size:13px;color:#6d6a63;background:#f6f3ec;border-radius:10px;padding:8px 10px;margin:6px 0 12px;line-height:1.5}
   #instSheet .acts{display:flex;gap:8px;justify-content:flex-end}
   #instSheet .acts .btn{min-height:42px;padding:6px 16px;font-size:15px}
-  #instSheet #instGo{background:#2e7d4f;border-color:#2e7d4f;color:#fff;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
+  #instSheet #instGo,#instSheet #instOut{background:#2e7d4f;border-color:#2e7d4f;color:#fff;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -1563,18 +1563,28 @@ else { schedules=store.get("m_schedules",{}); $("syncLine").className="sync loca
   const ua=navigator.userAgent||"";
   const isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
   const inApp=/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
-  const sam=/SamsungBrowser/i.test(ua), iosChrome=/CriOS/i.test(ua), android=/Android/i.test(ua);
+  const sam=/SamsungBrowser/i.test(ua), iosChrome=/CriOS/i.test(ua), android=/Android/i.test(ua), kakao=/KAKAOTALK/i.test(ua);
   const mob=isIOS||android;
   let standalone=false, canPrompt=false, localBip=null, installUrl="";
   try{ standalone=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true; }catch(e){}
   function show(){ btn.hidden=standalone; }
   const K=t=>`<b class="k">${t}</b>`;
+  function openOut(){
+    let u=installUrl; if(!u){ try{ u=window.top.location.href; }catch(e){ u=document.referrer||""; } }
+    if(!/^https:\/\//.test(u)) return;
+    const x=new URL(u);
+    const dest=android?`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.android.chrome;end`:`kakaotalk://web/openExternal?url=${encodeURIComponent(u)}`;
+    try{ window.top.location.href=dest; }catch(e){ try{ window.open(dest,"_top"); }catch(e2){ location.href=dest; } }
+  }
   function guide(){
     let who="", steps=[], tip="", go="";
     if(installUrl&&!isIOS&&!inApp){ who=android?(sam?"삼성 인터넷":"안드로이드 크롬"):"컴퓨터 크롬";
       steps=[`아래 초록색 ${K("설치용 화면 열기")}를 누릅니다.`,`새로 열린 화면에서 ${K("📲 앱으로 추가")}(또는 아래쪽 ${K("설치")}) 단추를 누릅니다.`,`${K("설치")}를 누르면 휴대폰에 앱으로 설치됩니다.`];
       tip="설치한 앱을 처음 열 때 구글 로그인과 「허용」이 한 번 필요할 수 있습니다.";
       go=`<a class="btn" id="instGo" href="${installUrl}" target="_blank" rel="noopener">설치용 화면 열기</a>`; }
+    else if(inApp&&(android||kakao)){ who=kakao?"카카오톡 안의 화면입니다":"앱 안의 화면입니다";
+      steps=[`아래 ${K(isIOS?"Safari로 열기":"크롬으로 열기")}를 누르면 ${isIOS?"Safari":"크롬"}에서 바로 열립니다.`,`열린 ${isIOS?"Safari":"크롬"}에서 ${K("📲 앱으로 추가")}를 누르면 설치할 수 있습니다.`];
+      go=`<button class="btn" id="instOut" type="button">${isIOS?"Safari로 열기":"크롬으로 열기"}</button>`; }
     else if(inApp){ who="지금은 카카오톡 같은 앱 안의 화면입니다";
       steps=[`오른쪽 위(또는 아래)의 ${K("⋮")} 또는 ${K("⋯")} 메뉴를 누릅니다.`,`${K(isIOS?"Safari로 열기":"다른 브라우저로 열기")}를 누릅니다.`,`새로 열린 ${isIOS?"Safari":"크롬"}에서 이 ${K("📲 앱으로 추가")} 단추를 다시 누르세요.`];
       tip="앱 안의 화면에서는 홈 화면에 추가할 수 없습니다."; }
@@ -1592,7 +1602,7 @@ else { schedules=store.get("m_schedules",{}); $("syncLine").className="sync loca
     else { who="컴퓨터 크롬";
       steps=[`주소창 오른쪽에 설치 아이콘이 보이면 눌러 ${K("설치")}합니다.`,`안 보이면 오른쪽 위 ${K("⋮")} → ${K("전송, 저장, 공유")}(또는 ${K("설치 및 바로가기 만들기")}) → ${K("바로가기 만들기")}를 누릅니다.`,`${K("창으로 열기")}에 체크하고 ${K("만들기")}를 누릅니다.`]; }
     card.innerHTML=`<h3>📲 앱으로 추가하기</h3><p class="who">${who}</p><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol>${tip?`<div class="tip">${tip}</div>`:""}<div class="acts">${go}<button class="btn" id="instClose" type="button">닫기</button></div>`;
-    $("instClose").onclick=()=>{ sheet.hidden=true; };
+    $("instClose").onclick=()=>{ sheet.hidden=true; }; const oo=$("instOut"); if(oo) oo.onclick=openOut;
     sheet.hidden=false;
   }
   sheet.addEventListener("click",e=>{ if(e.target===sheet) sheet.hidden=true; });
@@ -1610,6 +1620,7 @@ else { schedules=store.get("m_schedules",{}); $("syncLine").className="sync loca
   });
   window.HH_GUIDE=guide;
   show();
+  if(inApp&&(android||kakao)&&!standalone) setTimeout(guide,700);
 })();
 render();
 document.body.classList.add("cal-mode");
