@@ -185,6 +185,10 @@
   #msrch .si{font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-all}
   #msrch mark{background:#ffe27a;border-radius:3px;padding:0 1px}
   body.srch-open{overflow:hidden}
+  .mic{font:inherit;font-size:13px;line-height:1;padding:4px 8px;margin-left:6px;border-radius:999px;border:1px solid #c9d8d1;background:#eef6f2;color:#2f6b5a;vertical-align:middle;cursor:pointer}
+  .mic.on{background:#c0392b;border-color:#c0392b;color:#fff;animation:micp 1.1s ease-in-out infinite}
+  @keyframes micp{50%{opacity:.6}}
+  #msrch .mshead .mic{font-size:18px;padding:6px 10px;margin:0}
   .hint{font-size:13px;color:var(--sub)}
   #mToday{flex:none;white-space:nowrap;min-height:44px}
   .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -372,7 +376,7 @@
 </header>
 <div class="wrap">
 <div id="msrch" hidden>
-  <div class="mshead"><input id="msQ" type="search" placeholder="🔍 일정·메모에서 찾기" autocomplete="off" enterkeyhint="search"><button class="btn" id="msClose" type="button">닫기</button></div>
+  <div class="mshead"><input id="msQ" type="search" placeholder="🔍 일정·메모에서 찾기" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" data-mic="msQ" title="말로 찾기" aria-label="말로 찾기">🎤</button><button class="btn" id="msClose" type="button">닫기</button></div>
   <div class="msinfo" id="msInfo">일정과 메모 전체에서 찾습니다.</div>
   <div class="mslist" id="msList"></div>
 </div>
@@ -405,7 +409,7 @@
   <div class="grid">
     <div>
       <div class="card" id="cSch">
-        <h2>📋 오늘의 일정 <span class="tools"><label><input type="checkbox" data-sec="sch" checked>메시지에 넣기</label></span></h2>
+        <h2>📋 오늘의 일정 <span class="tools"><button type="button" class="mic" data-mic="schDay" title="말로 일정 넣기">🎤 말로 입력</button><label><input type="checkbox" data-sec="sch" checked>메시지에 넣기</label></span></h2>
         <div id="schChk" class="chk"></div>
         <textarea id="schDay" class="schbox" rows="5" placeholder="일정을 입력하세요"></textarea>
         <div class="small">Enter를 누르면 다음 번호가 자동으로 붙습니다. 적는 대로 저장되고 달력에 일정 수가 표시됩니다.</div>
@@ -1409,10 +1413,10 @@ function renderPreview(){
     <div class="sheetbar"><span class="grab"></span><button class="btn" id="pClose">닫기</button></div>
     <div class="pnav"><button class="btn" id="pPrev" aria-label="전날">◀</button><div class="pdate">${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일${holidayName(d)?` <span class="phol">${esc(holidayName(d))}</span>`:""}${sent[keyOf(d)]?` <span class="small" style="color:var(--accent)">✓ 복사함</span>`:""}</div><button class="btn" id="pNext" aria-label="다음날">▶</button></div>
     ${h.exact&&ev.tag?`<span class="ptag">${esc(ev.tag)}</span>`:""}
-    <div class="sec schsec"><div class="lab">📋 이 날 일정</div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea></div>
+    <div class="sec schsec"><div class="lab">📋 이 날 일정 <button type="button" class="mic" data-mic="pSch" title="말로 일정 넣기">🎤 말로 입력</button></div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea></div>
     <div id="pWx" hidden></div>
     <div id="pRich"></div>
-    <div class="sec memosec"><div class="lab">📝 메모</div><textarea id="pMemo" class="schbox" rows="4" placeholder="이 날의 메모를 자유롭게 적으세요 (적는 대로 저장)"></textarea></div>
+    <div class="sec memosec"><div class="lab">📝 메모 <button type="button" class="mic" data-mic="pMemo" title="말로 메모 넣기">🎤 말로 입력</button></div><textarea id="pMemo" class="schbox" rows="4" placeholder="이 날의 메모를 자유롭게 적으세요 (적는 대로 저장)"></textarea></div>
 `;
   const pr=$("pRich"); const fillRich=()=>{ pr.innerHTML=richInfo(d); bindRich(pr,fillRich); }; fillRich();
   try{ wxCard($("pWx"),d); }catch(e){}
@@ -1466,6 +1470,45 @@ $("mPrev").onclick=()=>shiftMonth(-1);
 $("mNext").onclick=()=>shiftMonth(1);
 $("mToday").onclick=()=>{ calY=todayD.getFullYear(); calM=todayD.getMonth(); sel=new Date(todayD); renderCal(); };
 $("backCal").onclick=showCal;
+/* ----- 음성 입력 ----- */
+const VOICE_URL="https://hawk90-creator.github.io/haruharu/voice.html";
+const VSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let vPend=null, vRec=null;
+const VLABEL={pSch:"이 날 일정",schDay:"오늘의 일정",pMemo:"메모",msQ:"검색"};
+function voiceUsePopup(){
+  try{ if(/googleusercontent\.com/.test(self.origin||location.origin||"")) return true; }catch(e){}
+  try{ const pp=document.permissionsPolicy||document.featurePolicy; if(pp&&pp.allowsFeature&&!pp.allowsFeature("microphone")) return true; }catch(e){}
+  return false;
+}
+function voiceApply(id,text){
+  text=String(text||"").trim(); const el=$(id); if(!text||!el) return;
+  if(id==="pSch"||id==="schDay"){
+    const lines=el.value.split("\n").map(x=>x.replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim()).filter(Boolean); lines.push(text);
+    el.value=lines.map((x,i)=>`${i+1}. ${x}`).join("\n");
+    el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("blur"));
+  } else if(id==="pMemo"){
+    el.value=el.value.replace(/\s+$/,"")+(el.value.trim()?"\n":"")+text; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("blur"));
+  } else { el.value=text; el.dispatchEvent(new Event("input",{bubbles:true})); }
+  toast("🎤 "+(VLABEL[id]||"")+"에 넣었습니다");
+}
+function voiceStart(id,btn){
+  if(!VSR){ toast("이 브라우저는 음성 인식이 안 됩니다. 키보드의 🎤 버튼을 이용해 주세요."); return; }
+  if(voiceUsePopup()){
+    const vid=Math.random().toString(36).slice(2); vPend={vid,id};
+    const w=window.open(VOICE_URL+"?id="+vid+"&t="+encodeURIComponent(VLABEL[id]||""),"hhvoice","width=440,height=560");
+    if(!w){ vPend=null; toast("새 창이 막혔습니다. 팝업을 허용해 주세요."); }
+    return;
+  }
+  if(vRec){ try{ vRec.stop(); }catch(e){} return; }
+  const r=new VSR(); vRec=r; r.lang="ko-KR"; r.interimResults=false; r.continuous=false;
+  document.querySelectorAll("[data-mic]").forEach(b=>b.classList.remove("on")); if(btn) btn.classList.add("on");
+  r.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++) if(e.results[i].isFinal) t+=e.results[i][0].transcript; voiceApply(id,t); };
+  r.onerror=e=>{ toast(e.error==="not-allowed"?"마이크 사용을 허용해 주세요.":e.error==="no-speech"?"말소리가 들리지 않았습니다.":"음성 인식 오류: "+e.error); };
+  r.onend=()=>{ vRec=null; document.querySelectorAll("[data-mic].on").forEach(b=>b.classList.remove("on")); };
+  try{ r.start(); toast("🎤 듣고 있습니다… 말씀하세요"); }catch(e){ vRec=null; toast("음성 인식을 시작하지 못했습니다."); }
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-mic]"); if(!b) return; e.preventDefault(); e.stopPropagation(); voiceStart(b.dataset.mic,b); },true);
+window.addEventListener("message",e=>{ const m=e.data; if(!m||m.type!=="hh-voice"||!vPend||m.id!==vPend.vid) return; if(e.origin!=="https://hawk90-creator.github.io") return; const id=vPend.id; vPend=null; voiceApply(id,m.text); });
 /* ----- 검색 ----- */
 function msRun(){
   const q=$("msQ").value.trim(), L=$("msList");

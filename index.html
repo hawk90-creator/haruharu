@@ -134,14 +134,10 @@ button{cursor:pointer}
       <button class="ib" id="dNext" aria-label="다음 달">▶</button>
       <button class="ib" id="dToday">오늘</button>
       <span style="width:10px"></span>
-      <button class="ib" id="dDayPrev" title="전날로" aria-label="전날">◀ 전날</button>
-      <button class="ib" id="dDayNext" title="다음날로" aria-label="다음날">다음날 ▶</button>
-      <span style="width:10px"></span>
       <button class="ib" id="srchBtn" title="일정·메모 검색 (Ctrl+F)">🔍 검색</button>
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
-      <button class="ib wx" id="wx" type="button" hidden></button>
       <label class="alpha" title="달력 배경의 진하기">투명도 <input type="range" id="alpha" min="10" max="90" step="5"> <span id="alphaV"></span></label>
       <span class="sync" id="dSync"><i></i><span>연결 중…</span></span>
       <span class="mk">made by Kim.K.M</span>
@@ -334,7 +330,7 @@ textarea.msg{width:100%;min-height:220px;background:rgba(0,0,0,.35);color:#fff;b
 </div>
 
 <!-- ===================== 모바일(예전 모양) ===================== -->
-<iframe id="mframe" class="hidden" allow="geolocation" title="하루하루를 열심히 모바일 화면" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#f6f3ec"></iframe>
+<iframe id="mframe" class="hidden" allow="geolocation; microphone" title="하루하루를 열심히 모바일 화면" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#f6f3ec"></iframe>
 
 <div class="toast" id="toast"></div>
 
@@ -1463,7 +1459,7 @@ $("dgrid").addEventListener("drop",e=>{
 $("dgrid").addEventListener("dragend",()=>document.querySelectorAll("#dgrid .dc.drop").forEach(x=>x.classList.remove("drop")));
 function stepSel(n){ const d=new Date(sel); d.setDate(d.getDate()+n);
   if(d.getMonth()!==calM||d.getFullYear()!==calY){ calY=d.getFullYear(); calM=d.getMonth(); sel=d; renderDesktop(); } selectDesktop(d,false); }
-$("dDayPrev").onclick=()=>stepSel(-1); $("dDayNext").onclick=()=>stepSel(1);
+
 $("dPrev").onclick=()=>shiftMonth(-1); $("dNext").onclick=()=>shiftMonth(1);
 $("dToday").onclick=()=>{ calY=today.getFullYear(); calM=today.getMonth(); sel=new Date(today); renderDesktop(); };
 $("dgrid").addEventListener("wheel",e=>{ if(Math.abs(e.deltaY)<40||e.target.closest("ol")) return; shiftMonth(e.deltaY>0?1:-1); },{passive:true});
