@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하루하루를 열심히 (모두용)</title>
+<meta name="theme-color" content="#2b2f36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="하루하루">
+<style>
+html,body{margin:0;height:100%;background:#2b2f36;overflow:hidden;font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+#help{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,22,26,.55);padding:20px;box-sizing:border-box;z-index:5}
+#help[hidden],#bar[hidden]{display:none}
+#help .card{background:#fff;color:#222;border-radius:16px;max-width:380px;width:100%;padding:22px 20px;box-shadow:0 10px 30px rgba(0,0,0,.3);line-height:1.6}
+#help h2{margin:0 0 8px;font-size:18px}
+#help p{margin:0 0 14px;font-size:15px}
+.b{display:inline-block;border:0;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;margin:4px 6px 0 0}
+.g{background:#2e7d4f;color:#fff}.s{background:#e9ecef;color:#333}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;background:#2e7d4f;color:#fff;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;font-size:14px;white-space:nowrap}
+#bar button{border:0;background:#fff;color:#2e7d4f;font-weight:700;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+#bar .x{background:transparent;color:#fff;padding:8px 10px}
+</style>
+</head>
+<body>
+<iframe id="app" title="하루하루를 열심히 (모두용)" src="https://script.google.com/macros/s/AKfycbxd-OvgcVbxDfIpFvr94Rs9yOCtdBUghX3CDKLSckVmPUmcjGRQi7ALwq-toTPLPKeD/exec" allow="clipboard-write; geolocation"></iframe>
+<div id="bar" hidden><span>📲 앱으로 설치할 수 있어요</span><button id="barGo" type="button">설치</button><button class="x" id="barX" type="button" aria-label="닫기">✕</button></div>
+<div id="help" hidden role="dialog" aria-modal="true"><div class="card">
+  <h2>달력이 보이지 않나요?</h2>
+  <p>처음 쓰실 때는 구글 로그인과 「허용」이 한 번 필요합니다. 아래 <b>브라우저에서 열기</b>를 눌러 로그인과 허용을 마친 뒤, 이 화면으로 돌아와 <b>다시 불러오기</b>를 누르세요.</p>
+  <a class="b g" href="https://script.google.com/macros/s/AKfycbxd-OvgcVbxDfIpFvr94Rs9yOCtdBUghX3CDKLSckVmPUmcjGRQi7ALwq-toTPLPKeD/exec" target="_blank" rel="noopener">브라우저에서 열기</a>
+  <button class="b s" id="reload" type="button">다시 불러오기</button>
+  <button class="b s" id="later" type="button">닫기</button>
+</div></div>
+<script>
+(function(){
+  var APP=document.getElementById('app'), help=document.getElementById('help'), bar=document.getElementById('bar');
+  var ORIGIN_OK=/^https:\/\/[a-z0-9-]+(\.script\.googleusercontent\.com|\.googleusercontent\.com)$/;
+  var src=null, bip=null, alive=false, barClosed=false;
+  function sa(){ try{ return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true; }catch(e){ return false; } }
+  function send(m){ if(src){ try{ src.postMessage(m,'*'); }catch(e){} } }
+  function env(){ send({type:'hh-wrap',standalone:sa(),canPrompt:!!bip}); bar.hidden=!(bip&&!sa()&&!barClosed); }
+  function install(){ if(!bip){ send({type:'hh-wrap-done',accepted:false,guide:true}); return; }
+    var p=bip; bip=null; p.prompt(); p.userChoice.then(function(c){ send({type:'hh-wrap-done',accepted:!!(c&&c.outcome==='accepted')}); env(); }).catch(function(){ env(); }); }
+  window.addEventListener('message',function(e){
+    var m=e.data||{}; if(!ORIGIN_OK.test(e.origin)) return;
+    if(m.type==='hh-alive'){ src=e.source; alive=true; help.hidden=true; env(); }
+    else if(m.type==='hh-install'){ src=e.source; install(); }
+  });
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); bip=e; env(); });
+  window.addEventListener('appinstalled',function(){ bip=null; send({type:'hh-wrap-done',accepted:true}); env(); });
+  document.getElementById('barGo').onclick=install;
+  document.getElementById('barX').onclick=function(){ barClosed=true; bar.hidden=true; };
+  document.getElementById('reload').onclick=function(){ help.hidden=true; alive=false; APP.src=APP.src; wait(); };
+  document.getElementById('later').onclick=function(){ help.hidden=true; };
+  function wait(){ setTimeout(function(){ if(!alive) help.hidden=false; },15000); }
+  wait();
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+})();
+</script>
+</body>
+</html>
