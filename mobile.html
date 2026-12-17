@@ -130,6 +130,7 @@
   .day .sdot,.legend .sdot{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;
     border-radius:8px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:800;line-height:1}
   .day .top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .day .mm{display:block;align-self:center;margin:1px auto 0;width:max-content;font-size:10px;line-height:1.35;padding:0 4px;border-radius:6px;background:#fff1bf;color:#7a5b00;border:1px solid #e6cf74;font-weight:700;white-space:nowrap}
   .day .hn{font-size:11.5px;font-weight:700;color:#c0392b;white-space:nowrap}
   .day.hol .n{color:#c0392b}
   .day.hol{background:#fdf3f1}
@@ -1297,6 +1298,8 @@ function schCell(d){
   const L=schLines(d); if(!L.length) return "";
   return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].tc}"`:""}>${esc(o.t)}</span>`; }).join("")}</span>`;
 }
+function memoBadge(k){ return String((memos||{})[k]||"").trim()?`<span class="mm" data-memo title="메모 보기">📝메모</span>`:""; }
+function memoBadgeSync(k){ const c=document.querySelector(`#cal .day[data-k="${k}"]`); if(!c) return; const has=!!String(memos[k]||"").trim(), b=c.querySelector(".mm"); if(has&&!b){ const t=c.querySelector(".top"); if(t) t.insertAdjacentHTML("afterend",memoBadge(k)); } else if(!has&&b) b.remove(); }
 function schBadge(d){ const n=schLines(d).length; return n?`<span class="sdot" title="일정 ${n}건">${n}</span>`:""; }
 function chkRender(box,ta,d,onChange,keepOpen){
   const L=schLines(d);
@@ -1370,7 +1373,7 @@ function renderCal(){
     const cls=["day", d.getDay()===0?"sun":d.getDay()===6?"sat":"", hol?"hol":"", d.getMonth()!==calM?"other":"",
       +d===+todayD?"today":"", +d===+sel?"sel":""].join(" ");
     cells.push(`<button class="${cls}" data-k="${k}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일${hol?" "+esc(hol):""}${ev&&ev.tag?" "+esc(ev.tag):""}">
-      <span class="top"><span class="n">${d.getDate()}</span>${schBadge(d)}</span>${hol?`<span class="hn">${esc(hol)}</span>`:termName(d)?`<span class="lu tm">${esc(termName(d))}</span>`:`<span class="lu${/\.(1|15)$/.test(String(lunar(d)))?" lk":""}"><i>(음)</i>${esc(lunar(d))}</span>`}<span class="id">${idiomFor(d).k}</span>${schCell(d)}
+      <span class="top"><span class="n">${d.getDate()}</span>${schBadge(d)}</span>${memoBadge(k)}${hol?`<span class="hn">${esc(hol)}</span>`:termName(d)?`<span class="lu tm">${esc(termName(d))}</span>`:`<span class="lu${/\.(1|15)$/.test(String(lunar(d)))?" lk":""}"><i>(음)</i>${esc(lunar(d))}</span>`}<span class="id">${idiomFor(d).k}</span>${schCell(d)}
       ${ev?`<span class="ev">${esc(ev.tag||yearText(ev.y)+" "+ev.t.slice(0,18)+"…")}</span><span class="dot"></span>`:""}
       ${sent[k]?`<b class="ok">✓</b>`:""}</button>`);
   }
@@ -1423,6 +1426,7 @@ function openDay(d){
 }
 $("cal").addEventListener("click",e=>{
   const b=e.target.closest(".day"); if(!b) return;
+  if(e.target.closest("[data-memo]")) setTimeout(()=>{ const p=$("pMemo"); if(p) p.scrollIntoView({block:"center",behavior:"smooth"}); },350);
   const d=fromKey(b.dataset.k);
   const small=window.innerWidth<=700, open=document.body.classList.contains("sheet");
   if(+d===+sel && (!small||open)){ if(small) document.body.classList.add("sheet"); return; }
@@ -1537,7 +1541,7 @@ const PARENT = (window.parent && window.parent!==window) ? window.parent : null;
 const saveTimers = {}, pendingKeys = new Set();
 var memos = {}, memoTimers = {}, memoPending = new Set();
 function memoFlush(k){ clearTimeout(memoTimers[k]); delete memoTimers[k]; memoPending.delete(k); if(PARENT) PARENT.postMessage({type:"hh-memo",key:k,text:String(memos[k]||"")},"*"); else store.set("m_memos",memos); }
-function memoPost(k){ memoPending.add(k); clearTimeout(memoTimers[k]); memoTimers[k]=setTimeout(()=>memoFlush(k),600); }
+function memoPost(k){ memoBadgeSync(k); memoPending.add(k); clearTimeout(memoTimers[k]); memoTimers[k]=setTimeout(()=>memoFlush(k),600); }
 function itemsOfKey(k){ return String(schedules[k]||"").split("\n").map(x=>x.replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim()).filter(Boolean); }
 function flushSave(k){
   clearTimeout(saveTimers[k]); delete saveTimers[k]; pendingKeys.delete(k);

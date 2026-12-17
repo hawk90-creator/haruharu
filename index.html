@@ -110,6 +110,12 @@ button{cursor:pointer}
 @media(max-width:1300px){.dc .hd{gap:4px}.dc .hd .op{font-size:10px;padding:0 4px}}
 .dc .hd .op{flex:none;align-self:center;margin-left:auto;font-size:11px;line-height:1.25;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer;text-shadow:none}
 .dc .hd .op:hover{background:rgba(255,255,255,.25)}
+.dc .hd .op.mo{background:rgba(255,214,90,.3);border-color:rgba(255,214,90,.6)}
+.dc .hd .op.mo:hover{background:rgba(255,214,90,.5)}
+.dc .hd .op.mo+.op{margin-left:3px}
+.dc .hd .op.mo{padding:1px 4px}
+.dc .hd .lu,.dc .hd .tm,.dc .hd .hn{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis}
+.dc .hd .lu{flex-shrink:5}
 .dc .hd.first{background:rgba(0,0,0,.35);margin:-3px -5px 2px;padding:2px 7px}
 .dc ol{margin:2px 0 0;padding:0 2px;list-style:none;font-size:12.5px;line-height:1.38;overflow:hidden;flex:1}
 .dc ol li{margin:0 0 1px}
@@ -1274,7 +1280,7 @@ function monthCells(){
 }
 function dHead(d){
   const lu=lunar(d), hn=holidayName(d)||memoName(d), tm=termName(d), first=d.getDate()===1;
-  return `<div class="hd${first?" first":""}"><span class="n">${first?`${d.getMonth()+1}월`:d.getDate()}</span>${hn?`<span class="hn">${esc(hn)}</span>`:""}${tm?`<span class="tm">${esc(tm)}</span>`:""}${lu?`<span class="lu">(음)${esc(lu)}</span>`:""}<button type="button" class="op" data-open title="이 날 일정 창 열기">일정보기</button></div>`;
+  return `<div class="hd${first?" first":""}"><span class="n">${first?`${d.getMonth()+1}월`:d.getDate()}</span>${hn?`<span class="hn">${esc(hn)}</span>`:""}${tm?`<span class="tm">${esc(tm)}</span>`:""}${lu?`<span class="lu">(음)${esc(lu)}</span>`:""}${memoOf(d).trim()?`<button type="button" class="op mo" data-memo title="이 날 메모 보기">📝메모</button>`:""}<button type="button" class="op" data-open title="이 날 일정 창 열기">일정보기</button></div>`;
 }
 function dCellInner(d){
   const it=itemsOf(d);
@@ -1475,6 +1481,8 @@ function refreshViews(key){
   if(dlgDay && (!key||key===keyOf(dlgDay))){ if(dlgEdit){ if(document.activeElement!==$("dSch")) $("dSch").value=numbered(itemsOf(dlgDay)); } else renderChk(); }
   sendAllToFrame();
 }
+$("dgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-memo]"); if(!b) return; e.stopImmediatePropagation(); const c=b.closest(".dc"), d=fromKey(c.dataset.k); selectDesktop(d,false); openDlg(d); setTimeout(()=>{ const m=$("dMemo"); m.scrollIntoView({block:"center"}); m.focus(); },150); },true);
+$("dgrid").addEventListener("dblclick",e=>{ if(e.target.closest("[data-memo]")) e.stopImmediatePropagation(); },true);
 $("toMobile").onclick=()=>setMode("mobile",true);
 window.addEventListener("hashchange",()=>setMode(wantMode()));
 window.addEventListener("resize",()=>{ const h=location.hash.replace("#",""); if(h!=="desktop"&&h!=="mobile") setMode(wantMode()); });
