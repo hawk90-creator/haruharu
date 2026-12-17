@@ -172,6 +172,19 @@
   #calTitle{font-size:26px;font-weight:800;color:var(--accent);letter-spacing:-0.5px}
   .btn.nav{min-width:48px;min-height:44px;font-size:16px}
   .calbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
+  #msrch{position:fixed;inset:0;z-index:200;background:var(--bg,#fff);display:flex;flex-direction:column}
+  #msrch[hidden]{display:none}
+  #msrch .mshead{display:flex;gap:8px;padding:12px;border-bottom:1px solid #e3e3e3;padding-top:calc(12px + env(safe-area-inset-top))}
+  #msQ{flex:1;min-width:0;font:inherit;font-size:17px;padding:10px 12px;border:1px solid #cfcfcf;border-radius:10px;background:#fff;color:#222}
+  #msrch .msinfo{padding:8px 14px;font-size:13px;color:#666}
+  #msrch .mslist{flex:1;overflow:auto;padding:0 10px calc(16px + env(safe-area-inset-bottom))}
+  #msrch .msr{display:block;width:100%;text-align:left;background:#fff;border:1px solid #e6e6e6;border-radius:12px;padding:10px 12px;margin:7px 0;font:inherit;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  #msrch .msr:active{background:#f3f6fb}
+  #msrch .sd{font-weight:700;font-size:14px;margin-bottom:3px}
+  #msrch .sd.past{color:#888}
+  #msrch .si{font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-all}
+  #msrch mark{background:#ffe27a;border-radius:3px;padding:0 1px}
+  body.srch-open{overflow:hidden}
   .hint{font-size:13px;color:var(--sub)}
   #mToday{flex:none;white-space:nowrap;min-height:44px}
   .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -355,9 +368,14 @@
 <header>
   <h1>☀️ 하루하루를 열심히</h1>
   <p>날짜를 눌러 일정을 적어 두면, 그날의 일정과 좋은 말·사자성어·역사 이야기로 선생님들께 보낼 아침 메시지를 만들어 드립니다.</p>
-  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
+  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="mSearch" type="button">🔍 검색</button><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
 </header>
 <div class="wrap">
+<div id="msrch" hidden>
+  <div class="mshead"><input id="msQ" type="search" placeholder="🔍 일정·메모에서 찾기" autocomplete="off" enterkeyhint="search"><button class="btn" id="msClose" type="button">닫기</button></div>
+  <div class="msinfo" id="msInfo">일정과 메모 전체에서 찾습니다.</div>
+  <div class="mslist" id="msList"></div>
+</div>
 <section id="calView">
   <div class="calwrap">
     <div class="card calmain">
@@ -1448,6 +1466,35 @@ $("mPrev").onclick=()=>shiftMonth(-1);
 $("mNext").onclick=()=>shiftMonth(1);
 $("mToday").onclick=()=>{ calY=todayD.getFullYear(); calM=todayD.getMonth(); sel=new Date(todayD); renderCal(); };
 $("backCal").onclick=showCal;
+/* ----- 검색 ----- */
+function msRun(){
+  const q=$("msQ").value.trim(), L=$("msList");
+  if(!q){ L.innerHTML=""; $("msInfo").textContent="일정과 메모 전체에서 찾습니다. 여러 낱말은 띄어 쓰면 모두 들어간 날을 찾습니다."; return; }
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean), res=[], M=memos||{};
+  const keys=[...new Set(Object.keys(schedules).concat(Object.keys(M)))].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+  keys.forEach(k=>{
+    const sv=schedules[k], items=(Array.isArray(sv)?sv:(typeof sv==="string"&&sv?sv.split("\n"):[])).map(String).filter(x=>x.trim()), memo=String(M[k]||"");
+    const lines=items.map(x=>({t:x,m:0})).concat(memo.split("\n").filter(x=>x.trim()).map(x=>({t:x,m:1})));
+    const all=lines.map(x=>x.t).join("\n").toLowerCase();
+    if(!lines.length||!terms.every(t=>all.includes(t))) return;
+    res.push({k,hits:lines.filter(x=>terms.some(t=>x.t.toLowerCase().includes(t)))});
+  });
+  const re=new RegExp("("+terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  const hl=s=>esc(s).replace(re,"<mark>$1</mark>");
+  $("msInfo").textContent=res.length?`${res.length}개의 날에서 찾았습니다. 누르면 그 날로 갑니다.`:"찾는 내용이 없습니다.";
+  const tk=keyOf(todayD);
+  L.innerHTML=res.map(r=>{ const d=fromKey(r.k); return `<button type="button" class="msr" data-k="${r.k}"><div class="sd ${r.k<tk?"past":""}">📅 ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} (${WD[d.getDay()]})${r.k===tk?" · 오늘":""}</div><div class="si">${r.hits.slice(0,5).map(x=>(x.m?"📝 ":"• ")+hl(x.t)).join("\n")}${r.hits.length>5?`\n… 외 ${r.hits.length-5}건`:""}</div></button>`; }).join("");
+  const near=[...L.querySelectorAll(".msr")].find(b=>b.dataset.k>=tk); if(near) L.scrollTop=near.offsetTop-L.offsetTop;
+}
+let msT=null;
+$("mSearch").onclick=()=>{ $("msrch").hidden=false; document.body.classList.add("srch-open"); const q=$("msQ"); q.focus(); msRun(); };
+function msClose(){ $("msrch").hidden=true; document.body.classList.remove("srch-open"); }
+$("msClose").onclick=msClose;
+$("msQ").addEventListener("input",()=>{ clearTimeout(msT); msT=setTimeout(msRun,200); });
+$("msQ").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); $("msQ").blur(); } else if(e.key==="Escape") msClose(); });
+$("msList").addEventListener("click",e=>{ const b=e.target.closest(".msr"); if(!b) return; const d=fromKey(b.dataset.k); msClose();
+  if($("calView").hidden) showCal(); sel=d; calY=d.getFullYear(); calM=d.getMonth(); renderCal();
+  if(window.innerWidth<=700) document.body.classList.add("sheet"); else $("preview").scrollIntoView({behavior:"smooth",block:"nearest"}); });
 {
   let sx=null,sy=null; const c=$("cal");
   c.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});

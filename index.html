@@ -136,6 +136,8 @@ button{cursor:pointer}
       <span style="width:10px"></span>
       <button class="ib" id="dDayPrev" title="전날로" aria-label="전날">◀ 전날</button>
       <button class="ib" id="dDayNext" title="다음날로" aria-label="다음날">다음날 ▶</button>
+      <span style="width:10px"></span>
+      <button class="ib" id="srchBtn" title="일정·메모 검색 (Ctrl+F)">🔍 검색</button>
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
@@ -153,6 +155,31 @@ button{cursor:pointer}
   </div>
   <div id="dgrid" role="grid" aria-label="월간 일정 달력"></div>
 </section>
+
+<!-- ===================== 검색 창 ===================== -->
+<div id="srch" hidden role="dialog" aria-modal="true" aria-label="일정·메모 검색">
+  <div class="sbox">
+    <div class="shead"><span class="st">🔍 일정·메모 검색</span><input id="sQ" type="search" placeholder="찾을 낱말을 입력하세요 (예: 회의, 출장)" autocomplete="off"><button class="ib" id="sClose" type="button">닫기</button></div>
+    <div class="sinfo" id="sInfo">일정과 메모 전체에서 찾습니다. 여러 낱말은 띄어 쓰면 모두 들어간 날을 찾습니다.</div>
+    <div class="slist" id="sList"></div>
+  </div>
+</div>
+<style>
+#srch{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;padding-top:6vh;background:rgba(0,0,0,.4)}
+#srch[hidden]{display:none}
+#srch .sbox{width:min(860px,94vw);max-height:84vh;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 18px 60px rgba(0,0,0,.5);text-shadow:none;color:var(--ink)}
+#srch .shead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+#srch .st{font-weight:700;white-space:nowrap}
+#sQ{flex:1;min-width:0;font:inherit;font-size:17px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff}
+#srch .sinfo{padding:8px 16px;font-size:13px;opacity:.8}
+#srch .slist{overflow:auto;padding:0 10px 12px}
+#srch .sr{display:block;width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:10px;padding:9px 12px;margin:6px 0;color:var(--ink);font:inherit;cursor:pointer}
+#srch .sr:hover,#srch .sr:focus{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.5);outline:none}
+#srch .sr .sd{font-weight:700;font-size:14px;margin-bottom:3px}
+#srch .sr .sd.past{opacity:.7}
+#srch .sr .si{font-size:14px;line-height:1.5;opacity:.95;white-space:pre-wrap;word-break:break-all}
+#srch mark{background:#ffd95a;color:#222;border-radius:3px;padding:0 1px}
+</style>
 
 <!-- ===================== 큰 일정 창 ===================== -->
 <style>
@@ -1483,6 +1510,36 @@ function refreshViews(key){
 }
 $("dgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-memo]"); if(!b) return; e.stopImmediatePropagation(); const c=b.closest(".dc"), d=fromKey(c.dataset.k); selectDesktop(d,false); openDlg(d); setTimeout(()=>{ const m=$("dMemo"); m.scrollIntoView({block:"center"}); m.focus(); },150); },true);
 $("dgrid").addEventListener("dblclick",e=>{ if(e.target.closest("[data-memo]")) e.stopImmediatePropagation(); },true);
+/* ----- 검색 ----- */
+function srchRun(){
+  const q=$("sQ").value.trim(), L=$("sList");
+  if(!q){ L.innerHTML=""; $("sInfo").textContent="일정과 메모 전체에서 찾습니다. 여러 낱말은 띄어 쓰면 모두 들어간 날을 찾습니다."; return; }
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean), res=[];
+  Object.keys(schedules).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().forEach(k=>{
+    const d=fromKey(k), items=itemsOf(d), memo=memoOf(d);
+    const lines=items.map(x=>({t:String(x),m:0})).concat(memo?memo.split("\n").filter(x=>x.trim()).map(x=>({t:x,m:1})):[]);
+    const all=lines.map(x=>x.t).join("\n").toLowerCase();
+    if(!terms.every(t=>all.includes(t))) return;
+    res.push({k,d,hits:lines.filter(x=>terms.some(t=>x.t.toLowerCase().includes(t)))});
+  });
+  const re=new RegExp("("+terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  const hl=s=>esc(s).replace(re,"<mark>$1</mark>");
+  $("sInfo").textContent=res.length?`${res.length}개의 날에서 찾았습니다. 누르면 그 날 일정 창이 열립니다.`:"찾는 내용이 없습니다.";
+  const tk=keyOf(today);
+  L.innerHTML=res.map(r=>`<button type="button" class="sr" data-k="${r.k}"><div class="sd ${r.k<tk?"past":""}">📅 ${r.d.getFullYear()}년 ${r.d.getMonth()+1}월 ${r.d.getDate()}일 (${WD[r.d.getDay()]})${r.k===tk?" · 오늘":""}</div><div class="si">${r.hits.slice(0,6).map(x=>(x.m?"📝 ":"• ")+hl(x.t)).join("\n")}${r.hits.length>6?`\n… 외 ${r.hits.length-6}건`:""}</div></button>`).join("");
+  const near=[...L.querySelectorAll(".sr")].find(b=>b.dataset.k>=tk);
+  if(near) near.scrollIntoView({block:"start"});
+}
+let srchT=null;
+function openSrch(){ ieEnd(); if(dlgDay) closeDlg(); $("srch").hidden=false; const q=$("sQ"); q.focus(); q.select(); srchRun(); }
+function closeSrch(){ $("srch").hidden=true; }
+$("srchBtn").onclick=openSrch;
+$("sClose").onclick=closeSrch;
+$("srch").addEventListener("click",e=>{ if(e.target.id==="srch"){ closeSrch(); return; } const b=e.target.closest(".sr"); if(!b) return; const d=fromKey(b.dataset.k); closeSrch(); openDlg(d); });
+$("srch").addEventListener("keydown",e=>{ if(e.key==="Escape"){ e.preventDefault(); closeSrch(); } e.stopPropagation(); });
+$("sQ").addEventListener("input",()=>{ clearTimeout(srchT); srchT=setTimeout(srchRun,200); });
+$("sQ").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); const b=$("sList").querySelector(".sr"); if(b) b.focus(); } });
+window.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==="f"||e.key==="F")&&$("dgrid").offsetParent!==null){ e.preventDefault(); openSrch(); } });
 $("toMobile").onclick=()=>setMode("mobile",true);
 window.addEventListener("hashchange",()=>setMode(wantMode()));
 window.addEventListener("resize",()=>{ const h=location.hash.replace("#",""); if(h!=="desktop"&&h!=="mobile") setMode(wantMode()); });
