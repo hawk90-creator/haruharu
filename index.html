@@ -162,8 +162,10 @@ button{cursor:pointer}
 #dlg .lab{font-size:14px;color:var(--sub);font-weight:600}
 #dSch{flex:1;min-height:260px;width:100%;resize:none;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:19px;line-height:1.75}
 #dSch::placeholder{color:#8d949c}
-#dlg .memoh{margin-top:6px}
-#dMemo{flex:none;min-height:130px;width:100%;resize:vertical;background:rgba(0,0,0,.25);color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.6}
+#dlg .memobox{padding:12px 0 4px;border-top:1px solid var(--line);color:#eef1f4}
+#dlg .memobox h4{margin:0 0 8px;font-size:14px}
+#dlg .memobox h4 .tip{font-weight:400;font-size:12px;opacity:.7;margin-left:6px}
+#dMemo{display:block;height:calc(16px * 1.6 * 10 + 22px);width:100%;resize:vertical;background:rgba(0,0,0,.25);color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.6}
 #dMemo::placeholder{color:#8d949c}
 #chk{display:flex;flex-direction:column;overflow:auto;flex:1}
 #chk .ck{display:flex;gap:12px;align-items:flex-start;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.12);font-size:19px;line-height:1.5;cursor:pointer}
@@ -289,11 +291,10 @@ textarea.msg{width:100%;min-height:220px;background:rgba(0,0,0,.35);color:#fff;b
         <textarea id="dSch" placeholder="일정을 입력하세요"></textarea>
         <div class="tip" id="dTip"></div>
         <div id="dWx" hidden></div>
-        <div class="lrow memoh"><span class="lab">📝 메모</span><span class="tip">적는 대로 저장됩니다</span></div>
-        <textarea id="dMemo" placeholder="이 날의 메모를 자유롭게 적으세요"></textarea>
       </div>
       <div class="right">
         <div id="dlgMsg"></div>
+        <section class="memobox"><h4>📝 메모 <span class="tip">적는 대로 저장됩니다</span></h4><textarea id="dMemo" rows="10" placeholder="이 날의 메모를 자유롭게 적으세요 (일정과 따로 저장됩니다)"></textarea></section>
       </div>
     </div>
   </div>
@@ -723,7 +724,7 @@ let alpha=store.get("alpha",50);
 
 const cleanLine=x=>String(x).replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim();
 /* 메모: 날짜별 메모는 일정 목록 안에 📝 표시를 붙여 함께 저장합니다 */
-const MEMO_RE=/^\u2063📝([ +]?)/;
+const MEMO_RE=/^\u2063?📝(?:([ +])|$)/;
 const isMemo=x=>MEMO_RE.test(String(x));
 const itemsOf=d=>(schedules[keyOf(d)]||[]).filter(x=>x&&!isMemo(x));
 function memoItemsOf(d){ return (schedules[keyOf(d)]||[]).filter(isMemo); }
