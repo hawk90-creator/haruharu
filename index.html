@@ -168,6 +168,9 @@ button{cursor:pointer}
 .dc ol li{cursor:pointer;border-radius:3px}
 .dc ol li:hover{background:rgba(255,255,255,.12)}
 .dc ol li[draggable]{cursor:grab}
+.dc.ied{cursor:text;box-shadow:inset 0 0 0 2px #f2c14e}
+.dc .ied-ta{flex:1;min-height:0;width:100%;box-sizing:border-box;margin:2px 0 0;padding:2px 4px;border:0;border-radius:4px;background:rgba(255,255,255,.94);color:#1d2330;font:inherit;font-size:12.5px;line-height:1.38;resize:none;outline:none}
+.dc .ied-ta::placeholder{color:#8a8f99}
 .dc ol li.cl{color:var(--c);font-weight:700}
 .cbtn{width:22px;height:22px;border-radius:50%;flex:none;cursor:pointer;background:var(--c);border:2px solid rgba(128,128,128,.55);padding:0}
 .cbtn.none{border-style:dashed}
@@ -1258,9 +1261,10 @@ function dHead(d){
 }
 function dCellInner(d){
   const it=itemsOf(d);
-  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="누르면 일정 창 열기 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}</ol>`;
+  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="누르면 바로 쓰기·고치기 · 날짜를 누르면 큰 일정 창 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}</ol>`;
 }
 function renderDesktop(){
+  if(ie){ ieSave(); ie=null; }
   $("dMonth").textContent=`${calY}년 ${calM+1}월`;
   $("dTodayText").textContent=todayText();
   const {rows,cells}=monthCells(), g=$("dgrid");
@@ -1285,7 +1289,7 @@ function fitCells(root){
 }
 let fitT=null; window.addEventListener("resize",()=>{ clearTimeout(fitT); fitT=setTimeout(()=>fitCells(),120); });
 
-function patchDesktopCell(key){ const c=document.querySelector(`#dgrid .dc[data-k="${key}"]`); if(c){ c.innerHTML=dCellInner(fromKey(key)); fitCells(c); } }
+function patchDesktopCell(key){ if(ie&&ie.key===key) return; const c=document.querySelector(`#dgrid .dc[data-k="${key}"]`); if(c){ c.innerHTML=dCellInner(fromKey(key)); fitCells(c); } }
 function selectDesktop(d,focus){
   const prev=document.querySelector("#dgrid .dc.sel"); if(prev){ prev.classList.remove("sel"); prev.tabIndex=-1; }
   sel=new Date(d);
@@ -1296,6 +1300,7 @@ function selectDesktop(d,focus){
 /* ----- 큰 일정 창 ----- */
 let dlgDay=null, dlgTimer=null;
 function openDlg(d){
+  ieEnd();
   if(dlgDay) flushDlg();
   dlgDay=new Date(d); selectDesktop(d,false);
   if(d.getMonth()!==calM||d.getFullYear()!==calY){ calY=d.getFullYear(); calM=d.getMonth(); renderDesktop(); selectDesktop(d,false); }
@@ -1355,7 +1360,29 @@ $("dlg").addEventListener("keydown",e=>{ if(e.key==="Escape"){ e.preventDefault(
 $("dlgPrev").onclick=()=>{ const d=new Date(dlgDay); d.setDate(d.getDate()-1); openDlg(d); };
 $("dlgNext").onclick=()=>{ const d=new Date(dlgDay); d.setDate(d.getDate()+1); openDlg(d); };
 
-$("dgrid").addEventListener("click",e=>{ const c=e.target.closest(".dc"); if(!c) return; openDlg(fromKey(c.dataset.k)); });
+/* ----- 달력 칸 안에서 바로 쓰기·고치기 ----- */
+var ie=null;
+function ieSave(){ if(!ie) return; clearTimeout(ie.timer); const d=fromKey(ie.key), nv=parseText(ie.ta.value); if(JSON.stringify(nv)!==JSON.stringify(itemsOf(d))) saveDay(d,nv); }
+function ieEnd(){ if(!ie) return; ieSave(); const c=ie.cell, k=ie.key; ie=null; c.classList.remove("ied"); if(c.isConnected){ c.innerHTML=dCellInner(fromKey(k)); fitCells(c); } }
+function ieStart(c){
+  if(ie&&ie.cell===c){ ie.ta.focus(); return; }
+  ieEnd();
+  const d=fromKey(c.dataset.k); selectDesktop(d,false);
+  const ta=document.createElement("textarea");
+  ta.className="ied-ta"; ta.spellcheck=false; ta.placeholder="일정을 적으세요";
+  ta.setAttribute("aria-label",dayLabel(d)+" 일정 쓰기·고치기");
+  ta.value=itemsOf(d).length?numbered(itemsOf(d)):"1. ";
+  const ol=c.querySelector("ol"); if(ol) ol.replaceWith(ta); else c.appendChild(ta);
+  c.classList.add("ied");
+  ie={key:c.dataset.k,cell:c,ta,timer:null};
+  numberize(ta);
+  ta.addEventListener("input",()=>{ if(!ie||ie.ta!==ta) return; clearTimeout(ie.timer); ie.timer=setTimeout(ieSave,700); });
+  ta.addEventListener("keydown",e=>{ e.stopPropagation(); if(e.key==="Escape"){ e.preventDefault(); ieEnd(); selectDesktop(d,true); } });
+  ta.addEventListener("wheel",e=>e.stopPropagation(),{passive:true});
+  ta.addEventListener("blur",()=>setTimeout(()=>{ if(ie&&ie.ta===ta&&document.activeElement!==ta) ieEnd(); },0));
+  ta.focus(); const L=ta.value.length; ta.setSelectionRange(L,L);
+}
+$("dgrid").addEventListener("click",e=>{ const c=e.target.closest(".dc"); if(!c||e.target.closest(".ied-ta")) return; if(e.target.closest(".hd")){ openDlg(fromKey(c.dataset.k)); return; } ieStart(c); });
 $("dgrid").addEventListener("keydown",e=>{
   const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
   if(mv){ e.preventDefault(); const d=new Date(sel); d.setDate(d.getDate()+mv);
