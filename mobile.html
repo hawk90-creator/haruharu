@@ -121,6 +121,8 @@
   .chk .row{margin:0;padding:2px 0}
   .schbox{line-height:1.45}
   .schbox:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .memosec{margin-top:10px}
+  .memosec .schbox{min-height:90px}
   .preview .schsec{border-top:0;padding-top:0;margin-top:12px}
   .preview .schsec .lab{color:var(--accent);font-size:14px}
   .day .sc{font-size:11px;line-height:1.3;color:var(--accent);font-weight:600;background:var(--soft);border-radius:4px;padding:0 4px;
@@ -1389,12 +1391,14 @@ function renderPreview(){
     <div class="sec schsec"><div class="lab">📋 이 날 일정</div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea></div>
     <div id="pWx" hidden></div>
     <div id="pRich"></div>
+    <div class="sec memosec"><div class="lab">📝 메모</div><textarea id="pMemo" class="schbox" rows="4" placeholder="이 날의 메모를 자유롭게 적으세요 (적는 대로 저장)"></textarea></div>
 `;
   const pr=$("pRich"); const fillRich=()=>{ pr.innerHTML=richInfo(d); bindRich(pr,fillRich); }; fillRich();
   try{ wxCard($("pWx"),d); }catch(e){}
   const ps=$("pSch"); ps.value=getSch(d);
   numberize(ps,()=>{ setSch(d,ps.value); refreshCell(d); }); colorBarFor(ps);
   chkRender($("pChk"),ps,d,null);
+  { const pm=$("pMemo"), mk=keyOf(d); pm.value=memos[mk]||""; pm.addEventListener("input",()=>{ memos[mk]=pm.value; memoPost(mk); }); pm.addEventListener("blur",()=>{ if(memoPending.has(mk)) memoFlush(mk); }); }
   ps.addEventListener("blur",()=>chkRender($("pChk"),ps,d,null,true));
   const stepDay=n=>{ const t=new Date(sel); t.setDate(t.getDate()+n); sel=t; calY=t.getFullYear(); calM=t.getMonth(); renderCal(); const b=$(n<0?"pPrev":"pNext"); if(b) b.focus(); };
   $("pClose").onclick=()=>document.body.classList.remove("sheet");
@@ -1531,6 +1535,9 @@ function bindRich(box,rerender){ const b=box.querySelector("[data-ri-more]"); if
 /* ======================= 동기화 연결(부모 페이지) ======================= */
 const PARENT = (window.parent && window.parent!==window) ? window.parent : null;
 const saveTimers = {}, pendingKeys = new Set();
+var memos = {}, memoTimers = {}, memoPending = new Set();
+function memoFlush(k){ clearTimeout(memoTimers[k]); delete memoTimers[k]; memoPending.delete(k); if(PARENT) PARENT.postMessage({type:"hh-memo",key:k,text:String(memos[k]||"")},"*"); else store.set("m_memos",memos); }
+function memoPost(k){ memoPending.add(k); clearTimeout(memoTimers[k]); memoTimers[k]=setTimeout(()=>memoFlush(k),600); }
 function itemsOfKey(k){ return String(schedules[k]||"").split("\n").map(x=>x.replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim()).filter(Boolean); }
 function flushSave(k){
   clearTimeout(saveTimers[k]); delete saveTimers[k]; pendingKeys.delete(k);
@@ -1538,10 +1545,10 @@ function flushSave(k){
   else store.set("m_schedules",schedules);
 }
 function postSave(k){ pendingKeys.add(k); clearTimeout(saveTimers[k]); saveTimers[k]=setTimeout(()=>flushSave(k),500); }
-window.addEventListener("pagehide",()=>{ [...pendingKeys].forEach(flushSave); });
+window.addEventListener("pagehide",()=>{ [...pendingKeys].forEach(flushSave); [...memoPending].forEach(memoFlush); });
 document.addEventListener("focusout",e=>{ if(e.target&&(e.target.id==="pSch"||e.target.id==="schDay")) setTimeout(()=>[...pendingKeys].forEach(flushSave),0); });
 function applyRemote(){
-  const f=document.activeElement, typing=f&&(f.id==="pSch"||f.id==="schDay");
+  const f=document.activeElement, typing=f&&(f.id==="pSch"||f.id==="schDay"||f.id==="pMemo");
   if(typing){ document.querySelectorAll(".day").forEach(b=>refreshCell(fromKey(b.dataset.k))); return; }
   if(!$("calView").hidden) renderCal();
   else { $("schDay").value=getSch(cur); chkRender($("schChk"),$("schDay"),cur,()=>buildMsg(),true); buildMsg(); }
@@ -1553,6 +1560,7 @@ window.addEventListener("message",e=>{
     const next={};
     for(const k in m.data){ if(Array.isArray(m.data[k])) next[k]=m.data[k].map((x,i)=>`${i+1}. ${String(x)}`).join("\n"); }
     pendingKeys.forEach(k=>{ if(schedules[k]) next[k]=schedules[k]; else delete next[k]; });
+    if(m.memo&&typeof m.memo==="object"){ const nm={}; for(const k in m.memo) nm[k]=String(m.memo[k]); memoPending.forEach(k=>{ nm[k]=memos[k]||""; }); memos=nm; }
     schedules=next; applyRemote();
   } else if(m.type==="hh-sync"){
     const el=$("syncLine"); el.className="sync "+(m.mode||"wait"); el.textContent="● "+String(m.text||"");
@@ -1560,7 +1568,7 @@ window.addEventListener("message",e=>{
 });
 $("toDesk").onclick=()=>{ if(PARENT) PARENT.postMessage({type:"hh-mode",mode:"desktop"},"*"); };
 if(PARENT) PARENT.postMessage({type:"hh-ready"},"*");
-else { schedules=store.get("m_schedules",{}); $("syncLine").className="sync local"; $("syncLine").textContent="● 이 기기에만 저장"; $("toDesk").hidden=true; }
+else { schedules=store.get("m_schedules",{}); memos=store.get("m_memos",{}); $("syncLine").className="sync local"; $("syncLine").textContent="● 이 기기에만 저장"; $("toDesk").hidden=true; }
 
 
 /* ===== 앱으로 추가(홈 화면에 추가) ===== */

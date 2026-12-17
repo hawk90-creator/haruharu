@@ -162,6 +162,9 @@ button{cursor:pointer}
 #dlg .lab{font-size:14px;color:var(--sub);font-weight:600}
 #dSch{flex:1;min-height:260px;width:100%;resize:none;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:19px;line-height:1.75}
 #dSch::placeholder{color:#8d949c}
+#dlg .memoh{margin-top:6px}
+#dMemo{flex:none;min-height:130px;width:100%;resize:vertical;background:rgba(0,0,0,.25);color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.6}
+#dMemo::placeholder{color:#8d949c}
 #chk{display:flex;flex-direction:column;overflow:auto;flex:1}
 #chk .ck{display:flex;gap:12px;align-items:flex-start;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.12);font-size:19px;line-height:1.5;cursor:pointer}
 #chk .ck:hover{background:rgba(255,255,255,.06)}
@@ -286,6 +289,8 @@ textarea.msg{width:100%;min-height:220px;background:rgba(0,0,0,.35);color:#fff;b
         <textarea id="dSch" placeholder="일정을 입력하세요"></textarea>
         <div class="tip" id="dTip"></div>
         <div id="dWx" hidden></div>
+        <div class="lrow memoh"><span class="lab">📝 메모</span><span class="tip">적는 대로 저장됩니다</span></div>
+        <textarea id="dMemo" placeholder="이 날의 메모를 자유롭게 적으세요"></textarea>
       </div>
       <div class="right">
         <div id="dlgMsg"></div>
@@ -717,7 +722,15 @@ const sent=store.get("sent",{});
 let alpha=store.get("alpha",50);
 
 const cleanLine=x=>String(x).replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim();
-const itemsOf=d=>(schedules[keyOf(d)]||[]).filter(Boolean);
+/* 메모: 날짜별 메모는 일정 목록 안에 📝 표시를 붙여 함께 저장합니다 */
+const MEMO_RE=/^\u2063📝([ +]?)/;
+const isMemo=x=>MEMO_RE.test(String(x));
+const itemsOf=d=>(schedules[keyOf(d)]||[]).filter(x=>x&&!isMemo(x));
+function memoItemsOf(d){ return (schedules[keyOf(d)]||[]).filter(isMemo); }
+function memoOfItems(arr){ const out=[]; (arr||[]).forEach(x=>{ x=String(x); const m=x.match(MEMO_RE); if(!m) return; const t=x.slice(m[0].length); if(m[1]==="+"&&out.length) out[out.length-1]+=t; else out.push(t); }); return out.join("\n"); }
+function memoOf(d){ return memoOfItems(memoItemsOf(d)); }
+function memoEncode(text){ const lines=String(text||"").replace(/\r/g,"").split("\n"); while(lines.length&&!lines[lines.length-1].trim()) lines.pop(); const out=[]; lines.forEach(l=>{ if(!l){ out.push("\u2063📝 "); return; } for(let i=0;i<l.length;i+=250) out.push((i?"\u2063📝+":"\u2063📝 ")+l.slice(i,i+250)); }); return out; }
+function saveMemo(d,text){ saveDay(d,itemsOf(d),{memo:text}); }
 const numbered=items=>items.map((x,i)=>`${i+1}. ${x}`).join("\n");
 const HH_COLORS=[{e:"🔴",c:"#e5484d",tc:"#ff7b7b",n:"빨강"},{e:"🟠",c:"#f76b15",tc:"#ffa94d",n:"주황"},{e:"🟡",c:"#d9a400",tc:"#ffd43b",n:"노랑"},{e:"🟢",c:"#30a46c",tc:"#69db7c",n:"초록"},{e:"🔵",c:"#3e63dd",tc:"#74c0fc",n:"파랑"},{e:"🟣",c:"#8e4ec6",tc:"#e599f7",n:"보라"}];
 function splitItem(x){ let s=String(x); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s}; }
@@ -811,8 +824,8 @@ async function writeDay(key){
     else { setSync("wait","저장 재시도 필요"); toast("일정을 저장하지 못했습니다. 잠시 뒤 다시 적어 주세요."); }
   }finally{ writing[key]=false; }
 }
-function saveDay(d,items){
-  const key=keyOf(d), clean=items.map(x=>String(x).trim()).filter(Boolean);
+function saveDay(d,items,opt){
+  const key=keyOf(d), clean=items.map(x=>String(x).trim()).filter(x=>x&&!isMemo(x)).concat(opt&&typeof opt.memo==="string"?memoEncode(opt.memo):memoItemsOf(d));
   if(JSON.stringify(clean)===JSON.stringify(schedules[key]||[])) return;
   if(clean.length) schedules[key]=clean; else delete schedules[key];
   store.set("sch_cache",schedules);
@@ -1304,12 +1317,13 @@ function selectDesktop(d,focus){
 let dlgDay=null, dlgTimer=null;
 function openDlg(d){
   ieEnd();
-  if(dlgDay) flushDlg();
+  if(dlgDay){ flushDlg(); flushMemo(); }
   dlgDay=new Date(d); selectDesktop(d,false);
   if(d.getMonth()!==calM||d.getFullYear()!==calY){ calY=d.getFullYear(); calM=d.getMonth(); renderDesktop(); selectDesktop(d,false); }
   const hn=holidayName(d), mm=memoName(d), tm=termName(d), lu=lunar(d);
   $("dlgTitle").innerHTML=`<span class="${hn||d.getDay()===0?"hol":""}">${esc(d.getFullYear()+"년 "+dayLabel(d))}</span>${lu?`<small>(음)${esc(lu)}</small>`:""}${hn?`<span class="hn hol">${esc(hn)}</span>`:mm?`<span class="hn">${esc(mm)}</span>`:""}${tm?`<span class="tm">${esc(tm)}</span>`:""}`;
   $("dSch").value=numbered(itemsOf(d));
+  $("dMemo").value=memoOf(d);
   renderInfo($("dlgMsg"),d);
   try{ wxCard($("dWx"),d); }catch(e){}
   $("dlg").classList.remove("hidden");
@@ -1348,10 +1362,15 @@ $("chk").addEventListener("change",e=>{
 $("editBtn").onclick=()=>{ if(dlgEdit) flushDlg(); setEdit(!dlgEdit); };
 $("chk").addEventListener("change",e=>{ const cb=e.target.closest("input[data-i]"); if(!cb||!dlgDay) return; toggleItem(dlgDay,+cb.dataset.i); renderChk(); const f=$("chk").querySelector(`input[data-i="${cb.dataset.i}"]`); if(f) f.focus(); });
 function flushDlg(){ if(!dlgDay||!dlgEdit) return; clearTimeout(dlgTimer); saveDay(dlgDay,parseText($("dSch").value)); }
-function closeDlg(){ flushDlg(); const d=dlgDay; dlgDay=null; $("dlg").classList.add("hidden"); if(d) selectDesktop(d,true); }
+function closeDlg(){ flushDlg(); flushMemo(); const d=dlgDay; dlgDay=null; $("dlg").classList.add("hidden"); if(d) selectDesktop(d,true); }
 numberize($("dSch")); colorBarFor($("dSch"));
 $("dSch").addEventListener("input",()=>{ clearTimeout(dlgTimer); dlgTimer=setTimeout(()=>{ if(dlgDay){ saveDay(dlgDay,parseText($("dSch").value)); } },700); });
 $("dSch").addEventListener("blur",()=>{ if(dlgDay) flushDlg(); });
+var memoT=null;
+function flushMemo(){ clearTimeout(memoT); if(dlgDay&&$("dMemo").value.replace(/\s+$/,"")!==memoOf(dlgDay)) saveMemo(dlgDay,$("dMemo").value); }
+$("dMemo").addEventListener("input",()=>{ clearTimeout(memoT); memoT=setTimeout(()=>{ if(dlgDay) saveMemo(dlgDay,$("dMemo").value); },700); });
+$("dMemo").addEventListener("blur",()=>flushMemo());
+$("dMemo").addEventListener("keydown",e=>{ if(e.key!=="Escape") e.stopPropagation(); });
 $("dlgClose").onclick=closeDlg;
 $("dlg").addEventListener("click",e=>{
   if(e.target.id==="dlg"){ closeDlg(); return; }
@@ -1422,12 +1441,13 @@ $("alpha").addEventListener("input",e=>{ alpha=+e.target.value; applyAlpha(); st
 /* ===================== 모바일(예전 모양, iframe) ===================== */
 const frame=$("mframe");
 function postToFrame(msg){ if(frame.contentWindow&&frame.dataset.ready) frame.contentWindow.postMessage(msg,"*"); }
-function sendAllToFrame(){ postToFrame({type:"hh-sch",data:schedules}); }
+function sendAllToFrame(){ const data={}, memo={}; for(const k in schedules){ const a=(schedules[k]||[]).filter(x=>x&&!isMemo(x)); if(a.length) data[k]=a; const t=memoOfItems(schedules[k]); if(t) memo[k]=t; } postToFrame({type:"hh-sch",data,memo}); }
 window.addEventListener("message",e=>{
   if(e.source!==frame.contentWindow) return;
   const m=e.data||{};
   if(m.type==="hh-ready"){ frame.dataset.ready="1"; sendAllToFrame(); postToFrame({type:"hh-sync",mode:syncMode,text:syncText}); hhEnv(); }
   else if(m.type==="hh-save" && typeof m.key==="string" && /^\d{4}-\d{2}-\d{2}$/.test(m.key) && Array.isArray(m.items)){ saveDay(fromKey(m.key),m.items.map(String)); }
+  else if(m.type==="hh-memo" && typeof m.key==="string" && /^\d{4}-\d{2}-\d{2}$/.test(m.key) && typeof m.text==="string"){ saveMemo(fromKey(m.key),m.text.slice(0,8000)); }
   else if(m.type==="hh-mode"){ setMode("desktop",true); }
   else if(m.type==="hh-install"){ if(hhBip){ const p=hhBip; hhBip=null; p.prompt(); p.userChoice.then(c=>postToFrame({type:"hh-install-done",accepted:!!(c&&c.outcome==="accepted")})).catch(()=>{}); } else postToFrame({type:"hh-install-guide"}); }
 });
@@ -1449,6 +1469,7 @@ function setMode(m,manual){
   if(m==="desktop") renderDesktop(); else sendAllToFrame();
 }
 function refreshViews(key){
+  if(dlgDay&&(!key||key===keyOf(dlgDay))&&document.activeElement!==$("dMemo")) $("dMemo").value=memoOf(dlgDay);
   if(key) patchDesktopCell(key); else document.querySelectorAll("#dgrid .dc").forEach(c=>patchDesktopCell(c.dataset.k));
   if(dlgDay && (!key||key===keyOf(dlgDay))){ if(dlgEdit){ if(document.activeElement!==$("dSch")) $("dSch").value=numbered(itemsOf(dlgDay)); } else renderChk(); }
   sendAllToFrame();
