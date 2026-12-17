@@ -108,14 +108,14 @@ button{cursor:pointer}
 .dc .hd .hn{color:var(--memo);font-weight:600}
 .dc .hd .tm{color:var(--term)}
 @media(max-width:1300px){.dc .hd{gap:4px}.dc .hd .op{font-size:10px;padding:0 4px}}
-.dc .hd .op{flex:none;align-self:center;font-size:11px;line-height:1.25;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer;text-shadow:none}
+.dc .hd .op{flex:none;align-self:center;margin-left:auto;font-size:11px;line-height:1.25;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer;text-shadow:none}
 .dc .hd .op:hover{background:rgba(255,255,255,.25)}
 .dc .hd.first{background:rgba(0,0,0,.35);margin:-3px -5px 2px;padding:2px 7px}
 .dc ol{margin:2px 0 0;padding:0 2px;list-style:none;font-size:12.5px;line-height:1.38;overflow:hidden;flex:1}
 .dc ol li{margin:0 0 1px}
 .dc .more{font-size:11px;color:var(--sub)}
 .dc.today{box-shadow:inset 0 0 0 2px #fff,0 0 14px rgba(255,255,255,.6);z-index:2}
-.dc.sel:not(.ied){background:rgba(255,255,255,calc(var(--a)*.3))}
+.dc.sel:not(.ied):not(.today){box-shadow:inset 0 0 0 1px rgba(255,255,255,.9)}
 .appbar{display:flex;gap:6px;align-items:center}
 </style>
 <section id="dv" class="hidden">
