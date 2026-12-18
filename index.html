@@ -133,10 +133,8 @@ button{cursor:pointer}
       <button class="ib" id="dPrev" aria-label="이전 달">◀</button>
       <b id="dMonth"></b>
       <button class="ib" id="dNext" aria-label="다음 달">▶</button>
-      <button class="ib" id="dToday">오늘</button>
       <span style="width:10px"></span>
       <button class="ib" id="srchBtn" title="일정·메모 검색 (Ctrl+F)">🔍 검색</button>
-      <button class="ib hg" id="hgBtn" type="button">가 한글 입력</button>
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
@@ -1468,7 +1466,7 @@ function stepSel(n){ const d=new Date(sel); d.setDate(d.getDate()+n);
   if(d.getMonth()!==calM||d.getFullYear()!==calY){ calY=d.getFullYear(); calM=d.getMonth(); sel=d; renderDesktop(); } selectDesktop(d,false); }
 
 $("dPrev").onclick=()=>shiftMonth(-1); $("dNext").onclick=()=>shiftMonth(1);
-$("dToday").onclick=()=>{ calY=today.getFullYear(); calM=today.getMonth(); sel=new Date(today); renderDesktop(); };
+
 $("dgrid").addEventListener("wheel",e=>{ if(Math.abs(e.deltaY)<40||e.target.closest("ol")) return; shiftMonth(e.deltaY>0?1:-1); },{passive:true});
 
 /* ----- 투명도 ----- */
@@ -1534,7 +1532,7 @@ const HG=(()=>{
     if(s.v&&s.c&&JONG.indexOf(j)>0) return [null,{c:s.c,v:s.v,j:j}];
     return [R(s),{c:j}];
   }
-  let on=true; try{ on=localStorage.getItem("hh_hg")!=="0"; }catch(e){}
+  let on=true;
   let cur=null; // {el,pos,s,hist}
   const isTarget=el=>el&&(el.classList&&el.classList.contains("ied-ta")||["dSch","dMemo","sQ"].includes(el.id));
   const end=()=>{ cur=null; };
