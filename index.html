@@ -1538,12 +1538,14 @@ const HG=(()=>{
   const isTarget=el=>el&&(el.classList&&el.classList.contains("ied-ta")||["dSch","dMemo","sQ"].includes(el.id));
   const end=()=>{ cur=null; };
   const fire=el=>el.dispatchEvent(new Event("input",{bubbles:true}));
+  // 한/영 키를 누르거나 컴퓨터 자판으로 한글을 쓰기 시작하면, 그때부터는 자동 변환을 끄고 자판 그대로 둡니다.
+  const isHanKey=e=>e.key==="HangulMode"||e.key==="Lang1"||e.code==="Lang1"||e.keyCode===21||e.code==="AltRight"||e.key==="AltGraph";
   function key(e){
+    if(isHanKey(e)){ on=false; end(); return; }
     const el=e.target;
     if(!isTarget(el)) return;
-    if(e.key==="HangulMode"||e.code==="Lang1"||e.keyCode===21){ el.dataset.hgOff="1"; end(); return; }
-    if(e.isComposing||e.keyCode===229||e.key==="Process") { end(); return; }
-    if(!on||el.dataset.hgOff==="1"||e.ctrlKey||e.metaKey||e.altKey) { end(); return; }
+    if(e.isComposing||e.keyCode===229||e.key==="Process") { on=false; end(); return; }
+    if(!on||e.ctrlKey||e.metaKey||e.altKey) { end(); return; }
     const a=el.selectionStart, b=el.selectionEnd;
     if(e.key==="Backspace"&&cur&&cur.el===el&&a===b&&a===cur.pos+1){
       e.preventDefault(); const prev=cur.hist.pop();
@@ -1562,7 +1564,9 @@ const HG=(()=>{
   }
   document.addEventListener("keydown",key,true);
   document.addEventListener("mousedown",end,true);
-  document.addEventListener("focusin",e=>{ end(); if(isTarget(e.target)) delete e.target.dataset.hgOff; },true);
+  document.addEventListener("focusin",()=>end(),true);
+  document.addEventListener("keyup",e=>{ if(isHanKey(e)){ on=false; end(); } },true);
+  document.addEventListener("compositionstart",()=>{ on=false; end(); },true);
   function paint(){ const b=document.getElementById("hgBtn"); if(!b) return; b.textContent=on?"가 한글 입력":"A 영문 입력"; b.classList.toggle("on",on); b.title=on?"자판이 영문 상태여도 일정·메모에 한글이 바로 써집니다 (누르면 끄기). 쓰는 중에 한/영 키를 누르면 그 칸에서는 꺼집니다.":"자판 그대로 입력합니다 (누르면 한글 바로 입력 켜기)"; }
   const btn=document.getElementById("hgBtn"); if(btn) btn.onclick=()=>{ on=!on; try{ localStorage.setItem("hh_hg",on?"1":"0"); }catch(e){} end(); paint(); };
   paint();
