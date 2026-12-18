@@ -135,6 +135,7 @@ button{cursor:pointer}
       <button class="ib" id="dNext" aria-label="다음 달">▶</button>
       <span style="width:10px"></span>
       <button class="ib" id="srchBtn" title="일정·메모 검색 (Ctrl+F)">🔍 검색</button>
+      <button class="ib" id="icsBtn" type="button" title="네이버웍스 캘린더에서 내보낸 .ics 파일을 골라 일정을 넣습니다">📥 웍스 불러오기</button><input type="file" id="icsFile" accept=".ics,text/calendar" hidden>
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
@@ -1567,6 +1568,93 @@ const HG=(()=>{
   paint();
   return {add,R};
 })();
+/* ----- 네이버웍스 일정 불러오기 (iCal .ics 파일) ----- */
+function icsParse(text){
+  const lines=String(text).replace(/\r\n?/g,"\n").replace(/\n[ \t]/g,"").split("\n");
+  const evs=[]; let ev=null;
+  const unesc=s=>s.replace(/\\n/gi," ").replace(/\\([,;\\])/g,"$1").trim();
+  for(const ln of lines){
+    if(ln==="BEGIN:VEVENT"){ ev={ex:[]}; continue; }
+    if(ln==="END:VEVENT"){ if(ev) evs.push(ev); ev=null; continue; }
+    if(!ev) continue;
+    const i=ln.indexOf(":"); if(i<0) continue;
+    const head=ln.slice(0,i), val=ln.slice(i+1), name=head.split(";")[0].toUpperCase(), params=head.toUpperCase();
+    if(name==="SUMMARY") ev.sum=unesc(val);
+    else if(name==="LOCATION") ev.loc=unesc(val);
+    else if(name==="DTSTART") ev.s={v:val,date:/VALUE=DATE(?!-)/.test(params)||/^\d{8}$/.test(val)};
+    else if(name==="DTEND") ev.e={v:val,date:/VALUE=DATE(?!-)/.test(params)||/^\d{8}$/.test(val)};
+    else if(name==="RRULE") ev.rr=val;
+    else if(name==="EXDATE") val.split(",").forEach(x=>ev.ex.push(x.slice(0,8)));
+    else if(name==="STATUS") ev.st=val.toUpperCase();
+  }
+  return evs;
+}
+function icsTime(t){ // → Date(한국 시각) 과 하루종일 여부
+  const m=String(t.v).match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/); if(!m) return null;
+  if(t.date||!m[4]) return {d:new Date(+m[1],+m[2]-1,+m[3]),all:true};
+  if(m[7]){ const u=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])); const k=new Date(u.getTime()+9*3600000); return {d:new Date(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate(),k.getUTCHours(),k.getUTCMinutes()),all:false}; }
+  return {d:new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]),all:false};
+}
+function icsDays(evs){ // 날짜 키 → 넣을 글 목록
+  const out={}, ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+  const add=(d,txt)=>{ const k=keyOf(d); (out[k]=out[k]||[]); if(!out[k].includes(txt)) out[k].push(txt); };
+  evs.forEach(ev=>{
+    if(!ev.sum||!ev.s||ev.st==="CANCELLED") return;
+    const s=icsTime(ev.s); if(!s) return;
+    const e=ev.e?icsTime(ev.e):null;
+    const hm=s.all?"":`${String(s.d.getHours()).padStart(2,"0")}:${String(s.d.getMinutes()).padStart(2,"0")} `;
+    const txt=(hm+ev.sum+(ev.loc?` (${ev.loc})`:"")).replace(/\s+/g," ").trim().slice(0,200);
+    let span=1;
+    if(e){ const a=new Date(s.d.getFullYear(),s.d.getMonth(),s.d.getDate()), b=new Date(e.d.getFullYear(),e.d.getMonth(),e.d.getDate()); span=Math.round((b-a)/86400000)+(s.all?0:1); if(!(span>=1)) span=1; if(!s.all&&e.d.getHours()===0&&e.d.getMinutes()===0&&span>1) span--; }
+    span=Math.min(span,31);
+    const starts=[new Date(s.d.getFullYear(),s.d.getMonth(),s.d.getDate())];
+    if(ev.rr){
+      const R={}; ev.rr.split(";").forEach(p=>{ const [k,v]=p.split("="); R[k.toUpperCase()]=v; });
+      const iv=Math.max(1,+R.INTERVAL||1), cnt=+R.COUNT||0, until=R.UNTIL?icsTime({v:R.UNTIL,date:R.UNTIL.length===8}):null;
+      const lim=new Date(starts[0]); lim.setFullYear(lim.getFullYear()+1); const end=until&&until.d<lim?until.d:lim;
+      const WD2=["SU","MO","TU","WE","TH","FR","SA"], byd=R.BYDAY?R.BYDAY.split(",").map(x=>WD2.indexOf(x.slice(-2))).filter(x=>x>=0):null;
+      starts.length=0; let n=0;
+      for(let c=new Date(s.d.getFullYear(),s.d.getMonth(),s.d.getDate()), guard=0; c<=end&&guard<800; guard++){
+        if(R.FREQ==="WEEKLY"&&byd&&byd.length){
+          const wk=new Date(c); wk.setDate(wk.getDate()-wk.getDay());
+          for(const wd of byd.slice().sort()){ const x=new Date(wk); x.setDate(x.getDate()+wd); if(x<new Date(s.d.getFullYear(),s.d.getMonth(),s.d.getDate())||x>end) continue; if(cnt&&n>=cnt) break; starts.push(x); n++; }
+          c=new Date(wk); c.setDate(c.getDate()+7*iv);
+        } else {
+          if(cnt&&n>=cnt) break; starts.push(new Date(c)); n++;
+          if(R.FREQ==="DAILY") c.setDate(c.getDate()+iv); else if(R.FREQ==="WEEKLY") c.setDate(c.getDate()+7*iv); else if(R.FREQ==="MONTHLY") c.setMonth(c.getMonth()+iv); else if(R.FREQ==="YEARLY") c.setFullYear(c.getFullYear()+iv); else break;
+        }
+        if(cnt&&n>=cnt) break;
+      }
+    }
+    starts.forEach(st=>{ if(ev.ex.includes(ymd(st))) return; for(let i=0;i<span;i++){ const d=new Date(st); d.setDate(d.getDate()+i); add(d,txt); } });
+  });
+  return out;
+}
+async function icsImport(file){
+  let text=""; try{ text=await file.text(); }catch(e){ toast("파일을 읽지 못했습니다"); return; }
+  if(!/BEGIN:VCALENDAR/.test(text)){ toast("캘린더(.ics) 파일이 아닙니다"); return; }
+  const got=icsDays(icsParse(text)), norm=x=>labelOf(x).replace(/\s+/g," ").trim();
+  const plan={}; let n=0;
+  Object.keys(got).sort().forEach(k=>{ const have=itemsOf(fromKey(k)).map(norm); const add=got[k].filter(t=>!have.includes(norm(t))); if(add.length){ plan[k]=add; n+=add.length; } });
+  const days=Object.keys(plan);
+  if(!n){ toast("새로 넣을 일정이 없습니다 (이미 모두 들어 있습니다)"); return; }
+  const first=fromKey(days[0]), last=fromKey(days[days.length-1]);
+  if(!confirm(`네이버웍스 일정 ${n}건을 ${days.length}일에 넣을까요?\n기간: ${first.getFullYear()}.${first.getMonth()+1}.${first.getDate()} ~ ${last.getFullYear()}.${last.getMonth()+1}.${last.getDate()}\n(이미 같은 일정이 있는 날은 그 일정만 건너뜁니다)`)) return;
+  const now=Date.now();
+  days.forEach(k=>{ const d=fromKey(k), it=itemsOf(d).concat(plan[k]); schedules[k]=it.concat(memoItemsOf(d)); });
+  store.set("sch_cache",schedules);
+  const list=days.map(k=>({date:k,items:(schedules[k]||[]).filter(Boolean)}));
+  try{
+    if(typeof coll!=="undefined"&&coll&&syncMode!=="local"){ days.forEach(k=>writeDay(k)); }
+    else if(gs.on){ days.forEach(k=>gs.edited[k]=now); for(let i=0;i<list.length;i+=40){ const r=await gsCall({days:list.slice(i,i+40)}); if(!r||!r.ok) throw new Error("save"); } }
+    else if(typeof gas==="object"&&gas.on){ days.forEach(k=>gas.edited[k]=now); for(let i=0;i<list.length;i+=40) await gasCall("saveDays",list.slice(i,i+40)); }
+  }catch(e){ days.forEach(k=>{ if(gs.on) gsWrite(k); else if(typeof gas==="object"&&gas.on) gasWrite(k); }); }
+  refreshViews();
+  calY=first.getFullYear(); calM=first.getMonth(); renderDesktop();
+  toast(`📥 네이버웍스 일정 ${n}건을 넣었습니다`);
+}
+$("icsBtn").onclick=()=>$("icsFile").click();
+$("icsFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) icsImport(f); });
 /* ----- 검색 ----- */
 function srchRun(){
   const q=$("sQ").value.trim(), L=$("sList");
