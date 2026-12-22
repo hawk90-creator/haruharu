@@ -973,7 +973,7 @@ function startSync(){
   }).catch(()=>{ clearTimeout(timer); setSync("local","이 기기에만 저장"); });
 }
 /* ===================== 구글 시트 연동 (GitHub 버전) ===================== */
-const GS_URL="https://script.google.com/macros/s/AKfycbwKLRL1RvXM9b5IlbDwUALrUfUHBbnUfmrTdtu7ByOneMntk7qDHyD1wVx82x0Cet9ClQ/exec";
+const GS_URL="https://script.google.com/macros/s/AKfycbz3hwOZ98FL2Y3qCfZtgZ1eSrxADf5wRxu9Sd8auv8V1zPA8Kr1ca_rlve20rqKdaahZQ/exec";
 const gs={on:false,key:store.get("gs_key",""),writing:{},pending:{},edited:{},timer:null,pulling:false};
 async function gsCall(body){
   const r=await fetch(GS_URL,{method:"POST",body:JSON.stringify(Object.assign({key:gs.key},body)),redirect:"follow"});
