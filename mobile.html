@@ -125,6 +125,10 @@
   .memosec .schbox{min-height:90px}
   .preview .schsec{border-top:0;padding-top:0;margin-top:12px}
   .preview .schsec .lab{color:var(--accent);font-size:14px}
+  .gcbox:empty{display:none}
+  .gcbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:15px;line-height:1.55}
+  .gcbox b{display:block;font-size:13px;margin-bottom:2px}
+  .gcbox i{font-style:normal;font-weight:700}
   .day .sc{font-size:11px;line-height:1.3;color:var(--accent);font-weight:600;background:var(--soft);border-radius:4px;padding:0 4px;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .day .sdot,.legend .sdot{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;
@@ -432,6 +436,7 @@
         <h2>📋 오늘의 일정 <span class="tools"><button type="button" class="mic" data-mic="schDay" title="말로 일정 넣기">🎤 말로 입력</button><label><input type="checkbox" data-sec="sch" checked>메시지에 넣기</label></span></h2>
         <div id="schChk" class="chk"></div>
         <textarea id="schDay" class="schbox" rows="5" placeholder="일정을 입력하세요"></textarea>
+        <div id="gcDay" class="gcbox"></div>
         <div class="small">Enter를 누르면 다음 번호가 자동으로 붙습니다. 적는 대로 저장되고 달력에 일정 수가 표시됩니다.</div>
       </div>
       <div class="card" id="cQuote">
@@ -1088,7 +1093,7 @@ function render(){
   $("monthBox").innerHTML = `<b>${m}월 · ${mo.title}</b><ul class="theme">${mo.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><div class="note">✉️ ${esc(mo.msg)}</div>`;
 
   $("schDay").value = getSch(cur);
-  chkRender($("schChk"),$("schDay"),cur,()=>buildMsg());
+  chkRender($("schChk"),$("schDay"),cur,()=>buildMsg()); gcPaint();
   document.querySelectorAll("[data-sec]").forEach(cb=>cb.checked=!!include[cb.dataset.sec]);
   document.querySelectorAll("#lenSeg button").forEach(b=>b.classList.toggle("on",b.dataset.len===len));
   document.querySelectorAll("#toneSeg button").forEach(b=>b.classList.toggle("on",b.dataset.tone===tone));
@@ -1337,11 +1342,15 @@ function colorBarFor(ta){
 }
 function cbtnHTML(i,ci){ return `<button type="button" class="cbtn${ci<0?" none":""}" data-cl="${i}" style="--c:${ci<0?"transparent":HH_COLORS[ci].c}" title="색 정하기" aria-label="${i+1}번 일정 색 정하기"></button>`; }
 function schCell(d){
-  const L=schLines(d); if(!L.length) return "";
-  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].tc}"`:""}>${esc(o.t)}</span>`; }).join("")}</span>`;
+  const L=schLines(d), G=gcOf(d); if(!L.length&&!G.length) return "";
+  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}"${o.ci>=0?` style="--c:${HH_COLORS[o.ci].tc}"`:""}>${esc(o.t)}</span>`; }).join("")}${G.map(e=>`<span class="chip gc">📅${esc((e[0]?e[0]+" ":"")+e[1])}</span>`).join("")}</span>`;
 }
 function memoBadge(k){ return String((memos||{})[k]||"").trim()?`<span class="mm" data-memo title="메모 보기">📝메모</span>`:""; }
 function memoBadgeSync(k){ const c=document.querySelector(`#cal .day[data-k="${k}"]`); if(!c) return; const has=!!String(memos[k]||"").trim(), b=c.querySelector(".mm"); if(has&&!b){ const t=c.querySelector(".top"); if(t) t.insertAdjacentHTML("afterend",memoBadge(k)); } else if(!has&&b) b.remove(); }
+var gcEv;
+function gcOf(d){ const a=(gcEv||{})[keyOf(d)]; return Array.isArray(a)?a:[]; }
+function gcHTML(d){ const a=gcOf(d); return a.length?`<b>📅 구글 캘린더 일정</b>`+a.map(e=>`<div>${e[0]?`<i>${esc(e[0])}</i> `:""}${esc(e[1])}</div>`).join(""):""; }
+function gcPaint(){ $("gcDay").innerHTML=gcHTML(cur); const p=$("gcP"); if(p) p.innerHTML=gcHTML(sel); }
 function schBadge(d){ const n=schLines(d).length; return n?`<span class="sdot" title="일정 ${n}건">${n}</span>`:""; }
 function chkRender(box,ta,d,onChange,keepOpen){
   const L=schLines(d);
@@ -1433,7 +1442,7 @@ function renderPreview(){
     <div class="sheetbar"><span class="grab"></span><button class="btn" id="pClose">닫기</button></div>
     <div class="pnav"><button class="btn" id="pPrev" aria-label="전날">◀</button><div class="pdate">${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일${holidayName(d)?` <span class="phol">${esc(holidayName(d))}</span>`:""}${sent[keyOf(d)]?` <span class="small" style="color:var(--accent)">✓ 복사함</span>`:""}</div><button class="btn" id="pNext" aria-label="다음날">▶</button></div>
     ${h.exact&&ev.tag?`<span class="ptag">${esc(ev.tag)}</span>`:""}
-    <div class="sec schsec"><div class="lab">📋 이 날 일정 <button type="button" class="mic" data-mic="pSch" title="말로 일정 넣기">🎤 말로 입력</button></div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea></div>
+    <div class="sec schsec"><div class="lab">📋 이 날 일정 <button type="button" class="mic" data-mic="pSch" title="말로 일정 넣기">🎤 말로 입력</button></div><div id="pChk" class="chk"></div><textarea id="pSch" class="schbox" rows="4" placeholder="일정을 입력하세요"></textarea><div id="gcP" class="gcbox">${gcHTML(d)}</div></div>
     <div id="pWx" hidden></div>
     <div id="pRich"></div>
     <div class="sec memosec"><div class="lab">📝 메모 <button type="button" class="mic" data-mic="pMemo" title="말로 메모 넣기">🎤 말로 입력</button></div><textarea id="pMemo" class="schbox" rows="4" placeholder="이 날의 메모를 자유롭게 적으세요 (적는 대로 저장)"></textarea></div>
@@ -1696,7 +1705,8 @@ window.addEventListener("message",e=>{
     for(const k in m.data){ if(Array.isArray(m.data[k])) next[k]=m.data[k].map((x,i)=>`${i+1}. ${String(x)}`).join("\n"); }
     pendingKeys.forEach(k=>{ if(schedules[k]) next[k]=schedules[k]; else delete next[k]; });
     if(m.memo&&typeof m.memo==="object"){ const nm={}; for(const k in m.memo) nm[k]=String(m.memo[k]); memoPending.forEach(k=>{ nm[k]=memos[k]||""; }); memos=nm; }
-    schedules=next; applyRemote();
+    gcEv=m.gcal&&typeof m.gcal==="object"?m.gcal:{};
+    schedules=next; applyRemote(); gcPaint();
   } else if(m.type==="hh-sync"){
     const el=$("syncLine"); el.className="sync "+(m.mode||"wait"); el.textContent="● "+String(m.text||"");
   }

@@ -320,6 +320,14 @@ button{cursor:pointer}
 #dlg.lt .wxf a,#dlg.lt .wg1{color:#1b6a33}#dlg.lt .wg0{color:#1c5cb8}#dlg.lt .wg2,#dlg.lt .wxb b.ss{color:#8f5200}#dlg.lt .wg3{color:#b3271a}
 #dlg.lt :focus-visible{outline-color:#1c5cb8}
 #bgT{font-size:13px;font-weight:700;padding:0 4px 8px}
+.dc ol li.g{cursor:inherit;color:#a9d3ff}
+.dc ol li.g:hover{background:none}
+#dv.lt .dc ol li.g{color:#1c5cb8}
+#dGc{border-top:1px solid var(--line);padding-top:10px;max-height:38%;overflow:auto;flex:none}
+#dGc[hidden]{display:none}
+#dGc .gi{font-size:16px;line-height:1.6;padding:2px 6px}
+#dGc .gi b{color:var(--sat)}
+#dlg.lt #dGc .gi b{color:#1c5cb8}
 #dlg .tip{font-size:12.5px;color:var(--sub)}
 @media (max-width:820px){#dlg .cols{grid-template-columns:1fr;overflow:auto}#dlg .left{border-right:0;border-bottom:1px solid var(--line)}}
 .ri section{padding:12px 0;border-top:1px solid var(--line)}
@@ -401,6 +409,7 @@ textarea.msg{width:100%;min-height:220px;background:rgba(0,0,0,.35);color:#fff;b
         <div class="lrow"><span class="lab">일정</span><button class="ib" id="editBtn">일정 쓰기·고치기</button></div>
         <div id="chk"></div>
         <textarea id="dSch" placeholder="일정을 입력하세요"></textarea>
+        <div id="dGc" hidden></div>
         <div class="tip" id="dTip"></div>
         <div id="dWx" hidden></div>
       </div>
@@ -1002,7 +1011,7 @@ async function gsPull(first){
     for(const k in gs.edited){ if(gs.writing[k]||gs.edited[k]>=started){ if(schedules[k]) remote[k]=schedules[k]; else delete remote[k]; } }
     const changed=JSON.stringify(remote)!==JSON.stringify(schedules);
     schedules=remote; store.set("sch_cache",schedules);
-    gs.on=true; setSync("ok","구글 시트와 동기화됨");
+    gs.on=true; setSync("ok","구글 시트와 동기화됨"); if(first||changed) gcKick(first?300:3000);
     if(changed) refreshViews();
   }catch(e){
     setSync("wait","연결이 끊겼습니다 · 다시 시도 중");
@@ -1024,7 +1033,7 @@ async function gsWrite(key){
       const res=await gsCall({days:[{date:key,items:(schedules[key]||[]).filter(Boolean)}]});
       if(!res||!res.ok) throw new Error((res&&res.error)||"fail");
     }while(gs.pending[key]);
-    gs.writing[key]=false;
+    gs.writing[key]=false; gcKick(2500);
     if(syncMode!=="ok") setSync("ok","구글 시트와 동기화됨");
   }catch(e){
     gs.writing[key]=false;
@@ -1032,6 +1041,25 @@ async function gsWrite(key){
     setTimeout(()=>gsWrite(key),5000);
   }
 }
+/* ----- 구글 캘린더 연동 ----- */
+let gcEv=store.get("gc_cache",{}); if(!gcEv||typeof gcEv!=="object") gcEv={};
+const gc={busy:false,again:false,t:null};
+const gcOf=d=>{ const a=gcEv[keyOf(d)]; return Array.isArray(a)?a:[]; };
+const gcLabel=e=>(e[0]?e[0]+" ":"")+e[1];
+function gcKick(ms){ clearTimeout(gc.t); gc.t=setTimeout(gcSync,ms); }
+async function gcSync(){
+  if(!gs.on) return; if(gc.busy){ gc.again=true; return; }
+  gc.busy=true; gc.again=false; let next=0;
+  try{
+    const r=await gsCall({action:"gcal"});
+    if(r&&r.ok&&r.events){ const ch=JSON.stringify(r.events)!==JSON.stringify(gcEv); gcEv=r.events; store.set("gc_cache",gcEv); if(ch) refreshViews(); }
+    if(r&&(r.busy||r.more)) next=r.busy?8000:500;
+  }catch(e){}
+  gc.busy=false; if(gc.again) next=1500; if(next) gcKick(next);
+}
+setInterval(()=>{ if(!document.hidden) gcKick(0); },180000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) gcKick(1500); });
+function gcDlg(){ const b=$("dGc"), a=dlgDay?gcOf(dlgDay):[]; b.hidden=!a.length; b.innerHTML=a.length?`<div class="lab">📅 구글 캘린더 일정</div>`+a.map(e=>`<div class="gi">${e[0]?`<b>${esc(e[0])}</b> `:""}${esc(e[1])}</div>`).join("")+`<div class="tip">이 일정은 구글 캘린더에서 고치거나 지울 수 있습니다.</div>`:""; }
 const WX_SHORT=false;
 /* ===================== 오늘의 날씨 (실시간 위치 · Open-Meteo) ===================== */
 const WX_DEF={lat:35.335,lon:129.037,name:"양산시",src:"def"};
@@ -1390,7 +1418,7 @@ function dHead(d){
 }
 function dCellInner(d){
   const it=itemsOf(d);
-  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="누르면 줄 긋고 맨 아래로(다시 누르면 취소) · 두 번 누르면 바로 쓰기·고치기 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}</ol>`;
+  return dHead(d)+`<ol>${it.map((x,i)=>`<li class="${isDone(x)?"done":""}${colorOf(x)?" cl":""}"${colorOf(x)?` style="--c:${colorOf(x)}"`:""} data-i="${i}" draggable="true" title="누르면 줄 긋고 맨 아래로(다시 누르면 취소) · 두 번 누르면 바로 쓰기·고치기 · 끌어서 다른 날로 옮기기">${i+1}. ${esc(labelOf(x))}</li>`).join("")}${gcOf(d).map(e=>`<li class="g" title="구글 캘린더 일정 · 구글 캘린더에서 고칠 수 있습니다">📅 ${esc(gcLabel(e))}</li>`).join("")}</ol>`;
 }
 function renderDesktop(){
   if(ie){ ieSave(); ie=null; }
@@ -1441,6 +1469,7 @@ function openDlg(d){
   renderInfo($("dlgMsg"),d);
   try{ wxCard($("dWx"),d); }catch(e){}
   $("dlg").classList.remove("hidden");
+  gcDlg();
   setEdit(!itemsOf(d).length);
 }
 let dlgEdit=false;
@@ -1594,7 +1623,7 @@ $("alpha").addEventListener("input",e=>{ alpha=+e.target.value; applyAlpha(); st
 /* ===================== 모바일(예전 모양, iframe) ===================== */
 const frame=$("mframe");
 function postToFrame(msg){ if(frame.contentWindow&&frame.dataset.ready) frame.contentWindow.postMessage(msg,"*"); }
-function sendAllToFrame(){ const data={}, memo={}; for(const k in schedules){ const a=(schedules[k]||[]).filter(x=>x&&!isMemo(x)); if(a.length) data[k]=a; const t=memoOfItems(schedules[k]); if(t) memo[k]=t; } postToFrame({type:"hh-sch",data,memo}); }
+function sendAllToFrame(){ const data={}, memo={}; for(const k in schedules){ const a=(schedules[k]||[]).filter(x=>x&&!isMemo(x)); if(a.length) data[k]=a; const t=memoOfItems(schedules[k]); if(t) memo[k]=t; } postToFrame({type:"hh-sch",data,memo,gcal:gcEv}); }
 window.addEventListener("message",e=>{
   if(e.source!==frame.contentWindow) return;
   const m=e.data||{};
@@ -1625,7 +1654,7 @@ function refreshViews(key){
   if(yrOn) renderYear();
   if(dlgDay&&(!key||key===keyOf(dlgDay))&&document.activeElement!==$("dMemo")) $("dMemo").value=memoOf(dlgDay);
   if(key) patchDesktopCell(key); else document.querySelectorAll("#dgrid .dc").forEach(c=>patchDesktopCell(c.dataset.k));
-  if(dlgDay && (!key||key===keyOf(dlgDay))){ if(dlgEdit){ if(document.activeElement!==$("dSch")) $("dSch").value=numbered(itemsOf(dlgDay)); } else renderChk(); }
+  if(dlgDay && (!key||key===keyOf(dlgDay))){ if(dlgEdit){ if(document.activeElement!==$("dSch")) $("dSch").value=numbered(itemsOf(dlgDay)); } else renderChk(); gcDlg(); }
   sendAllToFrame();
 }
 $("dgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-memo]"); if(!b) return; e.stopImmediatePropagation(); const c=b.closest(".dc"), d=fromKey(c.dataset.k); selectDesktop(d,false); openDlg(d); setTimeout(()=>{ const m=$("dMemo"); m.scrollIntoView({block:"center"}); m.focus(); },150); },true);
