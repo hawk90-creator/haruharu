@@ -23,7 +23,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{color:var(--ink);font:14px/1.5 "Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;
-  text-shadow:0 1px 2px rgba(0,0,0,.55);background:linear-gradient(135deg,#5d6670 0%,#8b939b 40%,#4a525b 100%);overflow:hidden}
+  text-shadow:0 1px 2px rgba(0,0,0,.55);background:var(--bgg,linear-gradient(135deg,#5d6670 0%,#8b939b 40%,#4a525b 100%));overflow:hidden}
 body.app{background:transparent}
 body.mobile{overflow:auto;background:#f6f3ec;text-shadow:none}
 button,input,textarea{font:inherit;color:inherit}
@@ -146,6 +146,37 @@ button{cursor:pointer}
 .dc.today{box-shadow:inset 0 0 0 2px #fff,0 0 14px rgba(255,255,255,.6);z-index:2}
 .dc.sel:not(.ied):not(.today){box-shadow:inset 0 0 0 1px rgba(255,255,255,.9)}
 .appbar{display:flex;gap:6px;align-items:center}
+#dv.bgc{--glass:rgba(var(--br),var(--a));--glass2:rgba(var(--br2),calc(var(--a) + .18));--wkend:rgba(var(--br3),calc(var(--a) + .12))}
+#dv.lt{--ink:#1c232c;--sub:#4a5562;--line:rgba(20,30,45,.24);--lunar:#5c4d10;--hol:#c02a1c;--sat:#1c5cb8;--term:#1b7338;--memo:#a04e00;color:var(--ink);text-shadow:none}
+#dv.lt .ib,#dv.lt .dc .hd .op{background:rgba(255,255,255,.6)}
+#dv.lt .ib:hover,#dv.lt .dc .hd .op:hover{background:#fff}
+#dv.lt .dc .hd .op.mo{background:rgba(255,205,60,.6);border-color:rgba(170,120,0,.5)}
+#dv.lt .mk{color:var(--ink);text-shadow:none}
+#dv.lt .wh.sun{color:var(--hol)}
+#dv.lt .dc .hd.first{background:rgba(20,30,45,.1)}
+#dv.lt .dc ol li:hover{background:rgba(20,30,45,.1)}
+#dv.lt .dc ol li.cl{color:color-mix(in srgb,var(--c) 45%,#101418)}
+#dv.lt .dc:hover,#dv.lt .dc.sel:not(.ied):not(.today){box-shadow:inset 0 0 0 1px rgba(20,30,45,.75)}
+#dv.lt .dc.today{box-shadow:inset 0 0 0 2px #1c5cb8}
+#dv.lt .dc.ied{box-shadow:inset 0 0 0 2px #c98a00}
+#dv.lt .dc .ied-ta{caret-color:var(--ink)}
+#dv.lt .dc .ied-ta::placeholder{color:var(--sub)}
+#dv.lt #ygrid .ym.now,#dv.lt #ygrid .yd.today{border-color:#1c5cb8}
+#dv.lt #ygrid .yh:hover{background:rgba(20,30,45,.1)}
+#dv.lt #ygrid .yd.has{background:rgba(255,196,40,.5)}
+#dv.lt #ygrid .yd.has i{color:#6b4700}
+#dv.lt #ygrid .yd.fin{background:rgba(20,30,45,.12)}
+#dv.lt #ygrid .yd:hover,#dv.lt #ygrid .yd:focus-visible{border-color:rgba(20,30,45,.8)}
+#dv.lt :focus-visible{outline-color:#1c5cb8}
+#bgPop{position:fixed;z-index:45;width:316px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.45);text-shadow:none;color:var(--ink)}
+#bgPop[hidden]{display:none}
+#bgSw{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#bgSw button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px solid transparent;border-radius:8px;padding:6px 0 4px;font-size:12px;color:var(--ink)}
+#bgSw button:hover{background:rgba(255,255,255,.12)}
+#bgSw button[aria-pressed=true]{border-color:#fff;font-weight:700}
+#bgSw i{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.55)}
+#bgPop label{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 4px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+#bgPop input{width:56px;height:30px;padding:0;border:0;background:none;cursor:pointer}
 </style>
 <section id="dv" class="hidden">
   <div class="banner hidden" id="dBanner"></div>
@@ -161,6 +192,7 @@ button{cursor:pointer}
     </div>
     <div class="c" id="dTodayText"></div>
     <div class="r">
+      <button class="ib" id="bgBtn" type="button" aria-expanded="false" title="달력 배경색을 고릅니다">🎨 배경색</button>
       <label class="alpha" title="달력 배경의 진하기">투명도 <input type="range" id="alpha" min="10" max="90" step="5"> <span id="alphaV"></span></label>
       <span class="sync" id="dSync"><i></i><span>연결 중…</span></span>
       <span class="mk">made by Kim.K.M</span>
@@ -175,6 +207,8 @@ button{cursor:pointer}
   <div id="dgrid" role="grid" aria-label="월간 일정 달력"></div>
   <div id="ygrid" class="hidden" aria-label="1년 달력"></div>
 </section>
+
+<div id="bgPop" hidden role="dialog" aria-label="배경색 고르기"><div id="bgSw"></div><label>다른 색 직접 고르기 <input type="color" id="bgAny"></label></div>
 
 <!-- ===================== 검색 창 ===================== -->
 <div id="srch" hidden role="dialog" aria-modal="true" aria-label="일정·메모 검색">
@@ -1495,7 +1529,32 @@ $("dPrev").onclick=()=>shiftMonth(-1); $("dNext").onclick=()=>shiftMonth(1);
 $("dgrid").addEventListener("wheel",e=>{ if(Math.abs(e.deltaY)<40||e.target.closest("ol")) return; shiftMonth(e.deltaY>0?1:-1); },{passive:true});
 
 /* ----- 투명도 ----- */
-function applyAlpha(){ document.documentElement.style.setProperty("--a",String(1-alpha/100)); $("alpha").value=alpha; $("alphaV").textContent=alpha+"%"; }
+/* ----- 배경색 고르기 ----- */
+const BG_LIST=[["","기본"],["#2b2f36","먹색"],["#16264f","남색"],["#1d4f80","파랑"],["#14524f","청록"],["#234d2b","초록"],["#4d3524","갈색"],["#5a1f33","와인"],["#3d2a63","보라"],["#fbfbf9","흰색"],["#fbf1dc","크림"],["#dcecf8","하늘"],["#fbe2e6","분홍"],["#e2f2dc","연두"],["#eae2f6","연보라"]];
+let bgc=store.get("bgc",""); if(!/^#[0-9a-f]{6}$/i.test(bgc)) bgc="";
+function applyBg(){
+  const v=$("dv"), r=document.documentElement.style, on=!!bgc; let lt=false;
+  v.classList.toggle("bgc",on);
+  if(on){
+    const c=[1,3,5].map(i=>parseInt(bgc.slice(i,i+2),16)), mix=(t,p)=>c.map(x=>Math.round(x+(t-x)*p)).join(",");
+    const L=c.map(x=>{ x/=255; return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4); }); lt=L[0]*.2126+L[1]*.7152+L[2]*.0722>.24;
+    v.style.setProperty("--br",c.join(",")); v.style.setProperty("--br2",lt?mix(255,.35):mix(0,.35)); v.style.setProperty("--br3",lt?mix(0,.08):mix(255,.14));
+    r.setProperty("--bgg",`linear-gradient(135deg,rgb(${lt?mix(0,.06):mix(255,.12)}) 0%,rgb(${lt?mix(255,.3):mix(255,.26)}) 40%,rgb(${lt?mix(0,.1):mix(0,.1)}) 100%)`);
+  } else r.removeProperty("--bgg");
+  v.classList.toggle("lt",lt);
+  if(lt) v.style.setProperty("--a",String(Math.max(.6,1-alpha/100))); else v.style.removeProperty("--a");
+  document.querySelectorAll("#bgPop [data-bg]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bg===bgc)));
+  $("bgAny").value=bgc||"#2b2f36";
+}
+function setBg(c){ bgc=c; applyBg(); store.set("bgc",c); }
+$("bgSw").innerHTML=BG_LIST.map(([c,n])=>`<button type="button" data-bg="${c}"><i style="background:${c||"linear-gradient(135deg,#5d6670,#8b939b 45%,#2a2f36)"}"></i>${n}</button>`).join("");
+function bgOpen(o){ $("bgPop").hidden=!o; $("bgBtn").setAttribute("aria-expanded",String(o)); if(o){ const b=$("bgBtn").getBoundingClientRect(), p=$("bgPop"); p.style.top=b.bottom+8+"px"; p.style.left=Math.max(8,Math.min(b.left,innerWidth-p.offsetWidth-8))+"px"; } }
+$("bgBtn").onclick=()=>bgOpen($("bgPop").hidden);
+$("bgSw").addEventListener("click",e=>{ const b=e.target.closest("[data-bg]"); if(b) setBg(b.dataset.bg); });
+$("bgAny").addEventListener("input",e=>setBg(e.target.value));
+document.addEventListener("pointerdown",e=>{ if(!$("bgPop").hidden&&!e.target.closest("#bgPop,#bgBtn")) bgOpen(false); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("bgPop").hidden){ bgOpen(false); $("bgBtn").focus(); } });
+function applyAlpha(){ applyBg(); document.documentElement.style.setProperty("--a",String(1-alpha/100)); $("alpha").value=alpha; $("alphaV").textContent=alpha+"%"; }
 $("alpha").addEventListener("input",e=>{ alpha=+e.target.value; applyAlpha(); store.set("alpha",alpha); });
 
 /* ===================== 모바일(예전 모양, iframe) ===================== */
