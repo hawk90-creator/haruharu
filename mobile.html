@@ -185,6 +185,22 @@
   #msrch .si{font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-all}
   #msrch mark{background:#ffe27a;border-radius:3px;padding:0 1px}
   body.srch-open{overflow:hidden}
+  #yrView{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column}
+  #yrView[hidden]{display:none}
+  @media(max-width:480px){.syncrow .btn{padding-left:7px;padding-right:7px;font-size:12.5px}.syncrow{gap:5px}}
+  #yrView .yrh{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 8px}
+  #yrTitle{font-size:19px;min-width:78px;text-align:center}
+  #yrClose{margin-left:auto}
+  #yrList{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;align-content:start;padding:0 10px calc(14px + env(safe-area-inset-bottom))}
+  #yrList .ym{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;font:inherit;color:var(--ink);text-align:left}
+  #yrList .ym.now{border:2px solid var(--accent)}
+  #yrList .ym b{display:block;font-size:15px;padding:0 4px 4px}
+  #yrList .ym div{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+  #yrList .ym span{font-size:12px;line-height:21px;text-align:center;border-radius:5px}
+  #yrList .sun{color:#c0392b}
+  #yrList .sat{color:#2b62a8}
+  #yrList .has{background:#ffe9a8;font-weight:700}
+  #yrList .today{background:var(--accent);color:#fff;font-weight:700}
   .mic{font:inherit;font-size:13px;line-height:1;padding:4px 8px;margin-left:6px;border-radius:999px;border:1px solid #c9d8d1;background:#eef6f2;color:#2f6b5a;vertical-align:middle;cursor:pointer}
   .mic.on{background:#c0392b;border-color:#c0392b;color:#fff;animation:micp 1.1s ease-in-out infinite}
   @keyframes micp{50%{opacity:.6}}
@@ -372,9 +388,13 @@
 <header>
   <h1>☀️ 하루하루를 열심히</h1>
   <p>날짜를 눌러 일정을 적어 두면, 그날의 일정과 좋은 말·사자성어·역사 이야기로 선생님들께 보낼 아침 메시지를 만들어 드립니다.</p>
-  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="mSearch" type="button">🔍 검색</button><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
+  <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="mSearch" type="button">🔍 검색</button><button class="btn" id="mYear" type="button">📆 1년</button><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
 </header>
 <div class="wrap">
+<div id="yrView" hidden>
+  <div class="yrh"><button class="btn" id="yrPrev" type="button" aria-label="이전 해">◀</button><b id="yrTitle"></b><button class="btn" id="yrNext" type="button" aria-label="다음 해">▶</button><button class="btn" id="yrClose" type="button">닫기</button></div>
+  <div id="yrList"></div>
+</div>
 <div id="msrch" hidden>
   <div class="mshead"><input id="msQ" type="search" placeholder="🔍 일정·메모에서 찾기" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" data-mic="msQ" title="말로 찾기" aria-label="말로 찾기">🎤</button><button class="btn" id="msClose" type="button">닫기</button></div>
   <div class="msinfo" id="msInfo">일정과 메모 전체에서 찾습니다.</div>
@@ -1470,6 +1490,27 @@ $("mPrev").onclick=()=>shiftMonth(-1);
 $("mNext").onclick=()=>shiftMonth(1);
 $("mToday").onclick=()=>{ calY=todayD.getFullYear(); calM=todayD.getMonth(); sel=new Date(todayD); renderCal(); };
 $("backCal").onclick=showCal;
+/* ----- 1년 달력 ----- */
+let yrY=calY;
+function yrItems(k){ const v=schedules[k]; return (Array.isArray(v)?v:typeof v==="string"&&v?v.split("\n"):[]).filter(x=>String(x).trim()); }
+function renderYear(){
+  $("yrTitle").textContent=yrY+"년"; let h="";
+  for(let m=0;m<12;m++){
+    const f=new Date(yrY,m,1).getDay(), n=new Date(yrY,m+1,0).getDate(); let c="<span></span>".repeat(f);
+    for(let i=1;i<=n;i++){ const d=new Date(yrY,m,i), w=d.getDay(); c+=`<span class="${w===0||holidayName(d)?"sun":w===6?"sat":""}${yrItems(keyOf(d)).length?" has":""}${+d===+todayD?" today":""}">${i}</span>`; }
+    const now=yrY===todayD.getFullYear()&&m===todayD.getMonth();
+    h+=`<button type="button" class="ym${now?" now":""}" data-m="${m}" aria-label="${yrY}년 ${m+1}월로 가기"><b>${m+1}월</b><div>${c}</div></button>`;
+  }
+  $("yrList").innerHTML=h;
+}
+function yrClose(){ $("yrView").hidden=true; document.body.classList.remove("srch-open"); }
+$("mYear").onclick=()=>{ yrY=calY; renderYear(); $("yrView").hidden=false; document.body.classList.add("srch-open"); };
+$("yrPrev").onclick=()=>{ yrY--; renderYear(); };
+$("yrNext").onclick=()=>{ yrY++; renderYear(); };
+$("yrClose").onclick=yrClose;
+$("yrList").addEventListener("click",e=>{ const b=e.target.closest(".ym"); if(!b) return; yrClose(); const m=+b.dataset.m;
+  if($("calView").hidden) showCal();
+  calY=yrY; calM=m; sel=yrY===todayD.getFullYear()&&m===todayD.getMonth()?new Date(todayD):new Date(yrY,m,1); renderCal(); });
 /* ----- 음성 입력 ----- */
 const VOICE_URL="https://hawk90-creator.github.io/haruharu/voice.html";
 const VSR=window.SpeechRecognition||window.webkitSpeechRecognition;
