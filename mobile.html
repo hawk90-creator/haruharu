@@ -281,6 +281,8 @@
 .cbar .cbl{font-size:12px;opacity:.75;margin-right:2px}
 .tset{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;font-size:14px}
 .tset input{font:inherit;font-size:15px;padding:3px 6px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:#fff;color:inherit;color-scheme:light;min-height:32px}
+.tset input{width:74px;text-align:center}
+.tset input::placeholder{color:rgba(140,140,140,.8)}
 .tset .tx{font:inherit;font-size:12px;height:28px;border-radius:14px;padding:0 10px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;cursor:pointer}
 .cbar .pc{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid transparent;cursor:pointer;padding:0}
 .cbar .pc.none{width:auto;height:26px;border-radius:13px;padding:0 9px;background:transparent;border:1px dashed rgba(128,128,128,.7);color:inherit;font-size:12px}
@@ -1294,12 +1296,20 @@ const HH_COLORS=[{e:"🔴",c:"#e5484d",tc:"#e03131",n:"빨강"},{e:"🟠",c:"#f7
 function splitItem(x){ let s=String(x); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s}; }
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t; }
 const TM_RE=/^(\d{1,2}):([0-5]\d)(?:\s*[~\-]\s*(\d{1,2}):([0-5]\d))?\s*/;
+// 24시 기준: 1430 -> 14:30, 930 -> 09:30, 14 -> 14:00. 잘못 적으면 null
+function tmFix(v){ v=String(v||"").trim(); if(!v) return ""; const m=v.match(/^(\d{1,2})\s*[:.;시]\s*(\d{1,2})?\s*분?$/)||v.match(/^(\d{1,2})(\d{2})$/)||v.match(/^(\d{1,2})$/); if(!m) return null; const h=+m[1], n=+(m[2]||0); return h<24&&n<60?String(h).padStart(2,"0")+":"+String(n).padStart(2,"0"):null; }
+const TM_BAD="시각은 24시 기준으로 14:30처럼 적어 주세요";
+document.addEventListener("input",e=>{ const t=e.target; if(t.matches&&t.matches(".tset input")&&/^\d{4}$/.test(t.value)) t.value=tmFix(t.value)||t.value; },true);
+document.addEventListener("change",e=>{ const t=e.target; if(t.matches&&t.matches(".tset input")) t.value=tmFix(t.value)||t.value; },true);
+document.addEventListener("focusin",e=>{ const t=e.target; if(t.matches&&t.matches(".tset input")) setTimeout(()=>t.select(),0); });
+document.addEventListener("keydown",e=>{ const t=e.target; if(e.key==="Escape"&&t.matches&&t.matches(".cbar .tset input")) t.blur(); },true);
 const tmOf=x=>{ const m=splitItem(x).t.match(TM_RE); return m&&+m[1]<24?+m[1]*60+ +m[2]:-1; };
 // 시각이 있는 일정은 시간 순서로 위에, 시각이 없는 일정은 그 아래, 끝난 일정은 맨 아래에 둡니다.
 function sortItems(a){ if(!a.some(x=>tmOf(x)>=0)) return a; const r=x=>/^✔/.test(x)?9e4:tmOf(x)<0?8e4:tmOf(x); return a.map((x,i)=>[r(x),i,x]).sort((p,q)=>p[0]-q[0]||p[1]-q[1]).map(p=>p[2]); }
-function tpHTML(i,x){ const m=splitItem(x).t.match(TM_RE)||[], f=(h,n)=>h&&+h<24?String(h).padStart(2,"0")+":"+n:""; return `<div class="pal tset tpn" hidden data-tp="${i}" data-x="${esc(x)}" role="group" aria-label="${i+1}번 일정 시각"><input type="time" class="ts" value="${f(m[1],m[2])}" aria-label="시작 시각"><span>~</span><input type="time" class="te" value="${f(m[3],m[4])}" aria-label="끝나는 시각"><button type="button" class="tx" data-tok="1">확인</button><button type="button" class="tx" data-tok="0">시각 지우기</button></div>`; }
+function tpHTML(i,x){ const m=splitItem(x).t.match(TM_RE)||[], f=(h,n)=>h&&+h<24?String(h).padStart(2,"0")+":"+n:""; return `<div class="pal tset tpn" hidden data-tp="${i}" data-x="${esc(x)}" role="group" aria-label="${i+1}번 일정 시각"><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00:00" class="ts" value="${f(m[1],m[2])}" aria-label="시작 시각"><span>~</span><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00:00" class="te" value="${f(m[3],m[4])}" aria-label="끝나는 시각"><button type="button" class="tx" data-tok="1">확인</button><button type="button" class="tx" data-tok="0">시각 지우기</button></div>`; }
 function tpApply(p,ok,items){
-  const s=ok?p.querySelector(".ts").value:"", e=ok?p.querySelector(".te").value:"";
+  const s=ok?tmFix(p.querySelector(".ts").value):"", e=ok?tmFix(p.querySelector(".te").value):"";
+  if(s===null||e===null){ toast(TM_BAD); return null; }
   if(ok&&!s){ toast("시작 시각을 정해 주세요"); return null; }
   if(e&&e<=s){ toast("끝나는 시각은 시작 시각보다 늦어야 합니다"); return null; }
   const a=items.slice(); let i=+p.dataset.tp; if(a[i]!==p.dataset.x) i=a.indexOf(p.dataset.x); if(i<0) return null;
@@ -1350,7 +1360,7 @@ function colorText(ta){
 }
 function timeRow(ta,bar){
   const row=document.createElement("div"); row.className="tset";
-  row.innerHTML=`<span class="cbl">⏰ <b>1번</b> 일정 시각</span><input type="time" class="ts" aria-label="시작 시각"><span>~</span><input type="time" class="te" aria-label="끝나는 시각"><button type="button" class="tx">시각 지우기</button>`;
+  row.innerHTML=`<span class="cbl">⏰ <b>1번</b> 일정 시각</span><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00:00" class="ts" aria-label="시작 시각"><span>~</span><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00:00" class="te" aria-label="끝나는 시각"><button type="button" class="tx">시각 지우기</button>`;
   bar.appendChild(row);
   const ts=row.querySelector(".ts"), te=row.querySelector(".te"), lab=row.querySelector("b"), body=l=>l.match(CT_RE)[2].trim(), p2=x=>String(x).padStart(2,"0"); let ln=0;
   const lines=()=>ta.value.split("\n").filter(l=>body(l));
@@ -1359,7 +1369,7 @@ function timeRow(ta,bar){
   ["keyup","click","focus","input","select"].forEach(ev=>ta.addEventListener(ev,()=>setTimeout(track,0)));
   const put=()=>{
     const a=lines(); ln=Math.min(ln,a.length); const o=a[ln]?splitItem(body(a[ln])):{dn:false,ci:-1,t:""}, rest=o.t.replace(TM_RE,"");
-    let s=ts.value, e=te.value; if(!s&&e) return; if(e&&e<=s){ e=""; if(document.activeElement!==te) te.value=""; else toast("끝나는 시각은 시작 시각보다 늦어야 합니다"); }
+    let s=tmFix(ts.value), e=tmFix(te.value); if(s===null||e===null){ toast(TM_BAD); return; } if(!s&&e) return; if(e&&e<=s){ e=""; if(document.activeElement!==te) te.value=""; else toast("끝나는 시각은 시작 시각보다 늦어야 합니다"); }
     o.t=((s?s+(e?"~"+e:"")+" ":"")+rest).trim(); if(!o.t&&!a[ln]) return;
     a[ln]=joinItem(o); const c=a.map((l,i)=>i===ln?l:body(l)).filter((l,i)=>i!==ln||o.t), w=sortItems(c); if(o.t) ln=w.indexOf(c[ln]); ta.value=w.map((l,i)=>(i+1)+". "+l).join("\n"); lab.textContent=(ln+1)+"번";
     ta.dispatchEvent(new Event("input",{bubbles:true}));
