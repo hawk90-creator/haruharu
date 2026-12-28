@@ -300,9 +300,9 @@
 .cre input,.cadd input,.ccur select{font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:#fff;color:var(--ink)}
 .ccur{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}.ccur select{max-width:60%}
 .cpt{font-size:12.5px;opacity:.8;margin-top:10px;line-height:1.5}
-#calSheet{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+#calSheet{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.4);display:flex;align-items:flex-start}
 #calSheet[hidden]{display:none}
-#calCard{width:100%;max-height:85vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#calCard{width:100%;max-height:85vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:0 0 16px 16px;padding:calc(16px + env(safe-area-inset-top)) 14px 16px}
 #calCard .cpb{min-height:38px}#calCard .cr{padding:7px 0}
 .chk .row .ccal{font-size:11px;padding:1px 6px;max-width:6em}
 .day .chip.kc{border-left:4px solid var(--k)}
@@ -1331,7 +1331,8 @@ function splitItem(x){ let s=String(x); const cal=calRaw(s); if(cal) s=noTag(s);
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t+(o.cal?"\u2063@"+o.cal:""); }
 function calBtnHTML(i,x){ return CALS.length<2?"":`<button type="button" class="ccal" data-cv="${i}" title="이 일정을 다른 달력으로 옮기기" aria-label="${i+1}번 일정을 다른 달력으로 옮기기">📁 옮기기</button>`; }
 function calPalHTML(i,x){ return CALS.length<2?"":`<div class="pal cpal" hidden data-cp="${i}" role="group" aria-label="${i+1}번 일정을 옮길 달력">`+CALS.filter(c=>c.id!==calCur).map(c=>`<button type="button" class="cch" data-cset="${i}:${c.id}" style="--k:${c.c}">${esc(c.n)}</button>`).join("")+`</div>`; }
-function calPanel(box){
+function calPanel(box,bg){
+  if(bg&&/^cal(New|Nm)$/.test((document.activeElement||{}).id||"")) return;   // 이름을 쓰는 중에는 다시 그리지 않습니다
   const f=document.activeElement, keepId=f&&box.contains(f)?f.id:"", ad=box.querySelector("#calNew"), adv=ad?ad.value:"";
   box.innerHTML=`<div class="cph"><b>📁 달력 고르기</b><button type="button" class="cpb" data-cclose="1">닫기</button></div>`
   +CALS.map(c=>calEd===c.id?`<div class="cre"><input type="text" id="calNm" maxlength="20" value="${esc(c.n)}" aria-label="달력 이름"><span class="ccs">${CAL_COLORS.map(k=>`<button type="button" class="ck2${k===c.c?" on":""}" data-ccol="${k}" style="--k:${k}" aria-label="달력 색"></button>`).join("")}</span><span class="crb"><button type="button" class="cpb main" data-csave="${c.id}">저장</button><button type="button" class="cpb" data-cx="1">취소</button>${c.id?`<button type="button" class="cpb del" data-cdel="${c.id}">달력 삭제</button>`:""}</span></div>`
@@ -1354,7 +1355,8 @@ function calBind(box,op,close){
     else if(d.cdel){ if(confirm(`「${calGet(d.cdel).n}」 달력을 삭제할까요?\n\n안에 있던 일정은 지워지지 않고 「${CALS[0].n}」으로 옮겨집니다.`)){ calEd=null; go("del",d.cdel); } }
     else if(d.cadd) add();
   });
-  box.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; if(e.target.id==="calNew"){ e.preventDefault(); add(); } else if(e.target.id==="calNm"){ e.preventDefault(); save(calEd); } });
+  let ent=false; box.addEventListener("compositionend",e=>{ if(!ent) return; ent=false; const id=e.target.id; setTimeout(()=>{ if(!e.target.isConnected||!box.contains(document.activeElement)) return; if(id==="calNew") add(); else if(id==="calNm") save(calEd); },80); });
+  box.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.code!=="Enter"){ ent=false; return; } if(e.isComposing||e.keyCode===229){ ent=true; return; } ent=false; if(e.target.id==="calNew"){ e.preventDefault(); add(); } else if(e.target.id==="calNm"){ e.preventDefault(); save(calEd); } });
 }
 const TM_RE=/^(\d{1,2}):([0-5]\d)(?:\s*[~\-]\s*(\d{1,2}):([0-5]\d))?\s*/;
 // 24시 기준: 1430 -> 14:30, 930 -> 09:30, 14 -> 14:00. 잘못 적으면 null
@@ -1815,7 +1817,7 @@ window.addEventListener("message",e=>{
   } else if(m.type==="hh-cals"&&Array.isArray(m.list)&&m.list.length){
     const c=String(m.cur||""); if(c!==calCur) calFlush();   // 달력이 바뀌기 전에 쓰던 것을 먼저 저장
     CALS=m.list; calCur=c; calCnt=m.cnt||{};
-    $("mCal").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calSheet").hidden&&calEd===null) calPanel($("calCard"));
+    $("mCal").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calSheet").hidden&&calEd===null) calPanel($("calCard"),true);
   } else if(m.type==="hh-sync"){
     const el=$("syncLine"); el.className="sync "+(m.mode||"wait"); el.textContent="● "+String(m.text||"");
   }

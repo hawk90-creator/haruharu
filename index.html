@@ -898,7 +898,8 @@ function splitItem(x){ let s=String(x); const cal=calRaw(s); if(cal) s=noTag(s);
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t+(o.cal?"\u2063@"+o.cal:""); }
 function calBtnHTML(i,x){ return CALS.length<2?"":`<button type="button" class="ccal" data-cv="${i}" title="이 일정을 다른 달력으로 옮기기" aria-label="${i+1}번 일정을 다른 달력으로 옮기기">📁 옮기기</button>`; }
 function calPalHTML(i,x){ return CALS.length<2?"":`<div class="pal cpal" hidden data-cp="${i}" role="group" aria-label="${i+1}번 일정을 옮길 달력">`+CALS.filter(c=>c.id!==calCur).map(c=>`<button type="button" class="cch" data-cset="${i}:${c.id}" style="--k:${c.c}">${esc(c.n)}</button>`).join("")+`</div>`; }
-function calPanel(box){
+function calPanel(box,bg){
+  if(bg&&/^cal(New|Nm)$/.test((document.activeElement||{}).id||"")) return;   // 이름을 쓰는 중에는 다시 그리지 않습니다
   const f=document.activeElement, keepId=f&&box.contains(f)?f.id:"", ad=box.querySelector("#calNew"), adv=ad?ad.value:"";
   box.innerHTML=`<div class="cph"><b>📁 달력 고르기</b><button type="button" class="cpb" data-cclose="1">닫기</button></div>`
   +CALS.map(c=>calEd===c.id?`<div class="cre"><input type="text" id="calNm" maxlength="20" value="${esc(c.n)}" aria-label="달력 이름"><span class="ccs">${CAL_COLORS.map(k=>`<button type="button" class="ck2${k===c.c?" on":""}" data-ccol="${k}" style="--k:${k}" aria-label="달력 색"></button>`).join("")}</span><span class="crb"><button type="button" class="cpb main" data-csave="${c.id}">저장</button><button type="button" class="cpb" data-cx="1">취소</button>${c.id?`<button type="button" class="cpb del" data-cdel="${c.id}">달력 삭제</button>`:""}</span></div>`
@@ -921,7 +922,8 @@ function calBind(box,op,close){
     else if(d.cdel){ if(confirm(`「${calGet(d.cdel).n}」 달력을 삭제할까요?\n\n안에 있던 일정은 지워지지 않고 「${CALS[0].n}」으로 옮겨집니다.`)){ calEd=null; go("del",d.cdel); } }
     else if(d.cadd) add();
   });
-  box.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; if(e.target.id==="calNew"){ e.preventDefault(); add(); } else if(e.target.id==="calNm"){ e.preventDefault(); save(calEd); } });
+  let ent=false; box.addEventListener("compositionend",e=>{ if(!ent) return; ent=false; const id=e.target.id; setTimeout(()=>{ if(!e.target.isConnected||!box.contains(document.activeElement)) return; if(id==="calNew") add(); else if(id==="calNm") save(calEd); },80); });
+  box.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.code!=="Enter"){ ent=false; return; } if(e.isComposing||e.keyCode===229){ ent=true; return; } ent=false; if(e.target.id==="calNew"){ e.preventDefault(); add(); } else if(e.target.id==="calNm"){ e.preventDefault(); save(calEd); } });
 }
 const TM_RE=/^(\d{1,2}):([0-5]\d)(?:\s*[~\-]\s*(\d{1,2}):([0-5]\d))?\s*/;
 // 24시 기준: 1430 -> 14:30, 930 -> 09:30, 14 -> 14:00. 잘못 적으면 null
@@ -1726,9 +1728,9 @@ function calOp(op,a){
   refreshViews();
 }
 function setItemCal(d,i,id){ const it=itemsOf(d).slice(); if(!it[i]) return; const o=splitItem(it[i]); o.cal=id; it[i]=joinItem(o); saveDay(d,it); }
-function calBtnPaint(){ $("calBtn").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calPop").hidden&&calEd===null) calPanel($("calPop")); }
+function calBtnPaint(){ $("calBtn").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calPop").hidden&&calEd===null) calPanel($("calPop"),true); }
 function calOpen(o){ calEd=null; $("calPop").hidden=!o; $("calBtn").setAttribute("aria-expanded",String(o)); if(o){ calCount(); calPanel($("calPop")); const b=$("calBtn").getBoundingClientRect(), p=$("calPop"); p.style.top=b.bottom+8+"px"; p.style.left=Math.max(8,Math.min(b.left,innerWidth-p.offsetWidth-8))+"px"; } }
-$("calBtn").onclick=()=>{ ieEnd(); calOpen($("calPop").hidden); };
+$("calBtn").onclick=()=>{ ieEnd(); calOpen($("calPop").hidden); if(!$("calPop").hidden) $("calNew").focus(); };
 calBind($("calPop"),calOp,()=>{ calOpen(false); $("calBtn").focus(); });
 document.addEventListener("pointerdown",e=>{ if(!$("calPop").hidden&&!e.target.closest("#calPop,#calBtn")) calOpen(false); },true);
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("calPop").hidden){ e.preventDefault(); e.stopPropagation(); calOpen(false); $("calBtn").focus(); } },true);
@@ -1835,7 +1837,7 @@ const HG=(()=>{
   }
   let on=true;
   let cur=null; // {el,pos,s,hist}
-  const isTarget=el=>el&&(el.classList&&el.classList.contains("ied-ta")||["dSch","dMemo","sQ"].includes(el.id));
+  const isTarget=el=>el&&(el.classList&&el.classList.contains("ied-ta")||["dSch","dMemo","sQ","calNew","calNm"].includes(el.id));
   const end=()=>{ cur=null; };
   const fire=el=>el.dispatchEvent(new Event("input",{bubbles:true}));
   // 한/영 키를 누르거나 컴퓨터 자판으로 한글을 쓰기 시작하면, 그때부터는 자동 변환을 끄고 자판 그대로 둡니다.
