@@ -1816,12 +1816,18 @@ window.addEventListener("message",e=>{
     schedules=next; applyRemote(); gcPaint();
   } else if(m.type==="hh-cals"&&Array.isArray(m.list)&&m.list.length){
     const c=String(m.cur||""); if(c!==calCur) calFlush();   // 달력이 바뀌기 전에 쓰던 것을 먼저 저장
-    CALS=m.list; calCur=c; calCnt=m.cnt||{};
+    CALS=m.list; calCur=c; calTint(); calCnt=m.cnt||{};
     $("mCal").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calSheet").hidden&&calEd===null) calPanel($("calCard"),true);
   } else if(m.type==="hh-sync"){
     const el=$("syncLine"); el.className="sync "+(m.mode||"wait"); el.textContent="● "+String(m.text||"");
   }
 });
+/* 달력마다 고른 배경색을 휴대폰에서는 글씨가 잘 보이도록 연하게 칠합니다 */
+function calTint(){
+  const g=calGet(calCur), v=g.b!==undefined?g.b:CALS[0].b, r=document.documentElement.style; if(!v){ r.removeProperty("--bg"); return; }
+  const c=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)), hi=Math.max(...c), lo=Math.min(...c), k=hi-lo?Math.min(1,70/(hi-lo)):1;
+  r.setProperty("--bg",`rgb(${c.map(x=>Math.round(Math.min(255,250-(hi-x)*Math.max(k,.35)*.75))).join(",")})`);
+}
 function calFlush(){ const f=document.activeElement; if(f&&(f.tagName==="TEXTAREA"||f.closest(".tset"))) f.blur(); document.querySelectorAll(".tpn").forEach(x=>x.hidden=true); [...pendingKeys].forEach(flushSave); [...memoPending].forEach(memoFlush); }
 function calOp(op,a){ if(!PARENT) return; calFlush(); PARENT.postMessage({type:"hh-cal",op,a},"*"); }
 function calSheet(o){ calEd=null; $("calSheet").hidden=!o; document.body.classList.toggle("srch-open",o); if(o) calPanel($("calCard")); }

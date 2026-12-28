@@ -1707,8 +1707,8 @@ $("dgrid").addEventListener("wheel",e=>{ if(Math.abs(e.deltaY)<40||e.target.clos
 /* ----- 달력 나누기 ----- */
 const CFG="1900-01-01";   // 달력 이름·색 목록을 시트에 함께 보관하는 자리
 function calLoad(){
-  let L=null; try{ const s=(schedules[CFG]||[]).find(x=>String(x).startsWith("📁")); if(s){ const j=JSON.parse(String(s).slice(2)); L=j.list; } }catch(e){}
-  const base={id:"",n:"기본 달력",c:CAL_COLORS[0]}, out=[]; (Array.isArray(L)?L:[]).forEach(c=>{ if(c&&/^[a-z0-9]{0,8}$/.test(c.id)&&typeof c.n==="string"&&c.n.trim()&&/^#[0-9a-f]{6}$/i.test(c.c)&&!out.some(o=>o.id===c.id)) out.push({id:c.id,n:c.n.slice(0,20),c:c.c}); });
+  let L=null; try{ const s=(schedules[CFG]||[]).map(String).filter(x=>x.startsWith("📁")).map(x=>x.slice(2).replace(/^\+/,"")).join(""); if(s) L=JSON.parse(s).list; }catch(e){}
+  const base={id:"",n:"기본 달력",c:CAL_COLORS[0]}, out=[]; (Array.isArray(L)?L:[]).forEach(c=>{ if(c&&/^[a-z0-9]{0,8}$/.test(c.id)&&typeof c.n==="string"&&c.n.trim()&&/^#[0-9a-f]{6}$/i.test(c.c)&&!out.some(o=>o.id===c.id)) { const o={id:c.id,n:c.n.slice(0,20),c:c.c}; ["b","d"].forEach(k=>{ if(c[k]===""||/^#[0-9a-f]{6}$/i.test(c[k])) o[k]=c[k]; }); out.push(o); } });
   const b=out.findIndex(c=>c.id===""); CALS=(b<0?[base]:out.splice(b,1)).concat(out);
   if(dlgDay||ie) return;   // 쓰는 중에는 보던 달력을 바꾸지 않습니다
   const id=String(store.get("cal_cur","")||""); calCur=CALS.some(c=>c.id===id)?id:"";
@@ -1717,7 +1717,7 @@ function calInit(){ calLoad(); }
 function calKeep(){ store.set("cal_cur",calCur); }
 function calMsg(){ postToFrame({type:"hh-cals",list:CALS,cur:calCur,cnt:calCnt}); }
 function calCount(){ calCnt={}; for(const k in schedules){ if(k===CFG) continue; (schedules[k]||[]).forEach(x=>{ if(x&&!isMemo(x)){ const id=calGet(calRaw(x)).id; calCnt[id]=(calCnt[id]||0)+1; } }); } }
-function calWrite(){ schedules[CFG]=["📁"+JSON.stringify({v:1,list:CALS})]; store.set("sch_cache",schedules); if(gs.on){ gs.edited[CFG]=Date.now(); gsWrite(CFG); } }
+function calWrite(){ const a=Array.from(JSON.stringify({v:1,list:CALS}).replace(/ /g,"\\u0020")), p=[]; for(let i=0;i<a.length;i+=200) p.push((i?"📁+":"📁")+a.slice(i,i+200).join("")); schedules[CFG]=p; store.set("sch_cache",schedules); if(gs.on){ gs.edited[CFG]=Date.now(); gsWrite(CFG); } }
 function calOp(op,a){
   ieEnd(); if(dlgDay) closeDlg();
   if(op==="add"){ const id=Math.random().toString(36).slice(2,7), used=CALS.map(c=>c.c); CALS.push({id,n:String(a).slice(0,20),c:CAL_COLORS.find(c=>!used.includes(c))||CAL_COLORS[CALS.length%CAL_COLORS.length]}); calCur=id; calWrite(); toast("새 달력을 열었습니다. 쓰시던 일정은 「"+CALS[0].n+"」에 그대로 있습니다"); }
@@ -1740,6 +1740,11 @@ calInit(); calBtnPaint();
 const BG_LIST=[["","기본"],["#2b2f36","먹색"],["#16264f","남색"],["#1d4f80","파랑"],["#14524f","청록"],["#234d2b","초록"],["#4d3524","갈색"],["#5a1f33","와인"],["#3d2a63","보라"],["#fbfbf9","흰색"],["#fbf1dc","크림"],["#dcecf8","하늘"],["#fbe2e6","분홍"],["#e2f2dc","연두"],["#eae2f6","연보라"]];
 let bgc=store.get("bgc",""); if(!/^#[0-9a-f]{6}$/i.test(bgc)) bgc="";
 let bgd=store.get("bgd",""), bgT="dv", bgSkip=false; if(!/^#[0-9a-f]{6}$/i.test(bgd)) bgd="";
+const bg0={b:bgc,d:bgd};   // 이 컴퓨터에서 예전에 고른 색
+/* 달력마다 배경색을 따로 둡니다. 고르지 않은 달력은 기본 달력의 색을 따릅니다. */
+const bgFor=k=>{ const c=calGet(calCur), z=CALS[0]; return c[k]!==undefined?c[k]:z[k]!==undefined?z[k]:bg0[k]; };
+function bgCal(){ const b=bgFor("b"), d=bgFor("d"); if(b===bgc&&d===bgd) return; bgc=b; bgd=d; applyBg(); }
+bgc=bgFor("b"); bgd=bgFor("d");
 const bgB=()=>$(bgT==="dlg"?"dlgBg":"bgBtn");
 function applyDlgBg(){
   const v=$("dlg"), c=[1,3,5].map(i=>parseInt(bgd.slice(i,i+2),16)||0), L=c.map(x=>{ x/=255; return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4); });
@@ -1759,9 +1764,9 @@ function applyBg(){
   v.classList.toggle("lt",lt);
   if(lt) v.style.setProperty("--a",String(Math.max(.6,1-alpha/100))); else v.style.removeProperty("--a");
   document.querySelectorAll("#bgPop [data-bg]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bg===(bgT==="dlg"?bgd:bgc))));
-  $("bgAny").value=(bgT==="dlg"?bgd:bgc)||"#2b2f36"; $("bgT").textContent=bgT==="dlg"?"일정보기 화면 배경색":"달력 배경색";
+  $("bgAny").value=(bgT==="dlg"?bgd:bgc)||"#2b2f36"; $("bgT").textContent=(CALS.length>1?`「${calGet(calCur).n}」 `:"")+(bgT==="dlg"?"일정보기 화면 배경색":"달력 배경색");
 }
-function setBg(c){ const d=bgT==="dlg"; if(d) bgd=c; else bgc=c; applyBg(); store.set(d?"bgd":"bgc",c); }
+function setBg(c){ const d=bgT==="dlg"; if(d) bgd=c; else bgc=c; applyBg(); calGet(calCur)[d?"d":"b"]=c; if(!calCur){ bg0[d?"d":"b"]=c; store.set(d?"bgd":"bgc",c); } calWrite(); calMsg(); }
 $("bgSw").innerHTML=BG_LIST.map(([c,n])=>`<button type="button" data-bg="${c}"><i style="background:${c||"linear-gradient(135deg,#5d6670,#8b939b 45%,#2a2f36)"}"></i>${n}</button>`).join("");
 function bgOpen(o){ $("bgPop").hidden=!o; bgB().setAttribute("aria-expanded",String(o)); if(o){ applyBg(); const b=bgB().getBoundingClientRect(), p=$("bgPop"); p.style.top=b.bottom+8+"px"; p.style.left=Math.max(8,Math.min(b.left,innerWidth-p.offsetWidth-8))+"px"; } }
 $("bgBtn").onclick=()=>{ bgT="dv"; bgOpen($("bgPop").hidden); };
@@ -1805,7 +1810,7 @@ function setMode(m,manual){
   if(m==="desktop") renderDesktop(); else sendAllToFrame();
 }
 function refreshViews(key){
-  if(!key) calLoad();
+  if(!key){ calLoad(); bgCal(); }
   if(yrOn) renderYear();
   if(dlgDay&&(!key||key===keyOf(dlgDay))&&document.activeElement!==$("dMemo")) $("dMemo").value=memoOf(dlgDay);
   if(key) patchDesktopCell(key); else document.querySelectorAll("#dgrid .dc").forEach(c=>patchDesktopCell(c.dataset.k));
