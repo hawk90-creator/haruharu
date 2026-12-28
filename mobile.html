@@ -1393,7 +1393,7 @@ function colorText(ta){
   if(!ta||ta._ct) return ta&&ta._ct;
   const st={colors:[],cals:[],last:""}; ta._ct=st;
   const nget=()=>TA_DESC.get.call(ta), nset=v=>TA_DESC.set.call(ta,v);
-  const sync=()=>{ const cur=nget(); if(cur!==st.last){ st.colors=ctRealign(st.last,cur,st.colors); st.cals=ctRealign(st.last,cur,st.cals,calCur); st.last=cur; } };
+  const sync=()=>{ const cur=nget(); if(cur!==st.last){ st.last.split("\n").forEach((l,i)=>{ if(!l.match(CT_RE)[2].trim()) st.cals[i]=calCur; }); st.colors=ctRealign(st.last,cur,st.colors); st.cals=ctRealign(st.last,cur,st.cals,calCur); st.last=cur; } };
   const compose=()=>{ sync(); return st.last.split("\n").map((l,i)=>{ const c=st.colors[i], k=st.cals[i]||""; if(!(c>=0)&&!k) return l; const m=l.match(CT_RE); if(!m[2].replace(/^✔\s*/,"").trim()) return l; const o=splitItem(m[2]); if(o.ci<0&&c>=0) o.ci=c; o.cal=k; return m[1]+joinItem(o); }).join("\n"); };
   ta._shown=nget;
   const cs0=getComputedStyle(ta), bg=cs0.backgroundColor, fg=cs0.color;

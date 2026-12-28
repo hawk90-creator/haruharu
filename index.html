@@ -279,6 +279,7 @@ button{cursor:pointer}
 .ccal{font:inherit;font-size:12px;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:12px;border:1px solid var(--k);border-left-width:6px;background:transparent;color:inherit;cursor:pointer;flex:none}
 .cch{font:inherit;font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--k);border-left-width:7px;background:transparent;color:inherit;cursor:pointer}
 .cch.on{font-weight:700;background:color-mix(in srgb,var(--k) 32%,transparent)}
+.iecal{font-size:12px;line-height:1.4;font-weight:700;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .cset{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
 .cset[hidden]{display:none}
 .cph{display:flex;gap:6px;align-items:center;margin-bottom:8px}.cph b{flex:1;font-size:16px}
@@ -960,7 +961,7 @@ function colorText(ta){
   if(!ta||ta._ct) return ta&&ta._ct;
   const st={colors:[],cals:[],last:""}; ta._ct=st;
   const nget=()=>TA_DESC.get.call(ta), nset=v=>TA_DESC.set.call(ta,v);
-  const sync=()=>{ const cur=nget(); if(cur!==st.last){ st.colors=ctRealign(st.last,cur,st.colors); st.cals=ctRealign(st.last,cur,st.cals,calCur); st.last=cur; } };
+  const sync=()=>{ const cur=nget(); if(cur!==st.last){ st.last.split("\n").forEach((l,i)=>{ if(!l.match(CT_RE)[2].trim()) st.cals[i]=calCur; }); st.colors=ctRealign(st.last,cur,st.colors); st.cals=ctRealign(st.last,cur,st.cals,calCur); st.last=cur; } };
   const compose=()=>{ sync(); return st.last.split("\n").map((l,i)=>{ const c=st.colors[i], k=st.cals[i]||""; if(!(c>=0)&&!k) return l; const m=l.match(CT_RE); if(!m[2].replace(/^✔\s*/,"").trim()) return l; const o=splitItem(m[2]); if(o.ci<0&&c>=0) o.ci=c; o.cal=k; return m[1]+joinItem(o); }).join("\n"); };
   ta._shown=nget;
   const cs0=getComputedStyle(ta), bg=cs0.backgroundColor, fg=cs0.color;
@@ -1647,6 +1648,14 @@ $("dlgNext").onclick=()=>{ const d=new Date(dlgDay); d.setDate(d.getDate()+1); o
 
 /* ----- 달력 칸 안에서 바로 쓰기·고치기 ----- */
 var ie=null;
+/* 칸에서 바로 쓸 때도 줄마다 어느 달력인지 기억합니다 (새 줄은 지금 고른 달력) */
+function calText(ta){
+  const g=()=>TA_DESC.get.call(ta), body=l=>l.match(CT_RE)[2].trim(); let last="", cals=[];
+  const sync=()=>{ const cur=g(); if(cur===last) return; last.split("\n").forEach((l,i)=>{ if(!body(l)) cals[i]=calCur; }); cals=ctRealign(last,cur,cals,calCur); last=cur; };
+  ta._shown=g;
+  Object.defineProperty(ta,"value",{configurable:true,get(){ sync(); return last.split("\n").map((l,i)=>body(l)&&cals[i]?l.replace(/\s+$/,"")+"\u2063@"+cals[i]:l).join("\n"); },
+    set(v){ const L=String(v==null?"":v).split("\n"); cals=L.map(l=>body(noTag(l))?calRaw(l):calCur); last=L.map(noTag).join("\n"); TA_DESC.set.call(ta,last); }});
+}
 function ieSave(){ if(!ie) return; clearTimeout(ie.timer); const d=fromKey(ie.key), nv=parseText(ie.ta.value); if(JSON.stringify(nv)!==JSON.stringify(itemsOf(d))) saveDay(d,nv); }
 function ieEnd(){ if(!ie) return; ieSave(); const c=ie.cell, k=ie.key; ie=null; c.classList.remove("ied"); if(c.isConnected){ c.innerHTML=dCellInner(fromKey(k)); fitCells(c); } }
 function ieStart(c){
@@ -1656,8 +1665,9 @@ function ieStart(c){
   const ta=document.createElement("textarea");
   ta.className="ied-ta"; ta.spellcheck=false; ta.placeholder="일정을 적으세요";
   ta.setAttribute("aria-label",dayLabel(d)+" 일정 쓰기·고치기");
-  ta.value=itemsOf(d).length?numbered(itemsOf(d)):"1. ";
+  calText(ta); ta.value=itemsOf(d).length?numbered(itemsOf(d)):"1. ";
   const ol=c.querySelector("ol"); if(ol) ol.replaceWith(ta); else c.appendChild(ta);
+  if(CALS.length>1){ const n=document.createElement("div"); n.className="iecal"; n.innerHTML=`<i class="cdot" style="--k:${calGet(calCur).c}"></i>새 일정 → ${esc(calGet(calCur).n)}`; ta.before(n); }
   c.classList.add("ied");
   ie={key:c.dataset.k,cell:c,ta,timer:null};
   numberize(ta);
@@ -1704,18 +1714,19 @@ $("dgrid").addEventListener("wheel",e=>{ if(Math.abs(e.deltaY)<40||e.target.clos
 /* ----- 달력 나누기 ----- */
 const CFG="1900-01-01";   // 달력 이름·색 목록을 시트에 함께 보관하는 자리
 function calLoad(){
-  let L=null; try{ const s=(schedules[CFG]||[]).find(x=>String(x).startsWith("📁")); if(s) L=JSON.parse(String(s).slice(2)).list; }catch(e){}
+  let L=null, cu=""; try{ const s=(schedules[CFG]||[]).find(x=>String(x).startsWith("📁")); if(s){ const j=JSON.parse(String(s).slice(2)); L=j.list; cu=String(j.cur||""); } }catch(e){}
   const base={id:"",n:"기본 달력",c:CAL_COLORS[0]}, out=[]; (Array.isArray(L)?L:[]).forEach(c=>{ if(c&&/^[a-z0-9]{0,8}$/.test(c.id)&&typeof c.n==="string"&&c.n.trim()&&/^#[0-9a-f]{6}$/i.test(c.c)&&!out.some(o=>o.id===c.id)) out.push({id:c.id,n:c.n.slice(0,20),c:c.c}); });
   const b=out.findIndex(c=>c.id===""); CALS=(b<0?[base]:out.splice(b,1)).concat(out);
   if(!dlgDay&&!ie) [...calHide].forEach(id=>{ if(!CALS.some(c=>c.id===id)) calHide.delete(id); });
-  if(!CALS.some(c=>c.id===calCur)||calHide.has(calCur)) calCur=(calShown()[0]||CALS[0]).id;
+  const w=store.get("cal_cur",null), id=w===null?cu:String(w);   // 이 기기에서 고른 적이 없으면 마지막으로 고른 달력을 따릅니다
+  calCur=CALS.some(c=>c.id===id)&&!calHide.has(id)?id:(calShown()[0]||CALS[0]).id;
 }
-function calInit(){ calHide=new Set(store.get("cal_hide",[])); calCur=String(store.get("cal_cur","")); calLoad(); }
+function calInit(){ calHide=new Set(store.get("cal_hide",[])); calLoad(); }
 function calKeep(){ store.set("cal_hide",[...calHide]); store.set("cal_cur",calCur); }
-function calPick(id){ calCur=id; calKeep(); calMsg(); }
+function calPick(id){ if(id===calCur) return; calCur=id; calKeep(); calWrite(); calMsg(); }
 function calMsg(){ postToFrame({type:"hh-cals",list:CALS,cur:calCur,hide:[...calHide],cnt:calCnt}); }
 function calCount(){ calCnt={}; for(const k in schedules){ if(k===CFG) continue; (schedules[k]||[]).forEach(x=>{ if(x&&!isMemo(x)){ const id=calGet(calRaw(x)).id; calCnt[id]=(calCnt[id]||0)+1; } }); } }
-function calWrite(){ schedules[CFG]=["📁"+JSON.stringify({v:1,list:CALS})]; store.set("sch_cache",schedules); if(gs.on){ gs.edited[CFG]=Date.now(); gsWrite(CFG); } }
+function calWrite(){ schedules[CFG]=["📁"+JSON.stringify({v:1,list:CALS,cur:calCur})]; store.set("sch_cache",schedules); if(gs.on){ gs.edited[CFG]=Date.now(); gsWrite(CFG); } }
 function calOp(op,a){
   ieEnd(); if(dlgDay) closeDlg();
   if(op==="add"){ const id=Math.random().toString(36).slice(2,7), used=CALS.map(c=>c.c); CALS.push({id,n:String(a).slice(0,20),c:CAL_COLORS.find(c=>!used.includes(c))||CAL_COLORS[CALS.length%CAL_COLORS.length]}); calCur=id; calWrite(); toast("새 달력을 만들었습니다. 이제 적는 일정은 이 달력에 들어갑니다"); }
@@ -1724,7 +1735,7 @@ function calOp(op,a){
   else if(op==="show"){ if(a.on) calHide.delete(a.id); else calHide.add(a.id); }
   else if(op==="only"){ calHide=new Set(CALS.map(c=>c.id).filter(id=>id!==a)); calCur=a; }
   else if(op==="all") calHide.clear();
-  else if(op==="cur") calCur=a;
+  else if(op==="cur"){ calCur=a; calWrite(); }
   if(!calShown().length) calHide.clear();
   if(calHide.has(calCur)||!CALS.some(c=>c.id===calCur)) calCur=calShown()[0].id;
   calKeep(); refreshViews();
@@ -1782,7 +1793,7 @@ function sendAllToFrame(){ calCount(); calMsg(); calBtnPaint(); const data={}, m
 window.addEventListener("message",e=>{
   if(e.source!==frame.contentWindow) return;
   const m=e.data||{};
-  if(m.type==="hh-cal"&&typeof m.op==="string"){ if(m.op==="cur"){ if(CALS.some(c=>c.id===m.a)&&!calHide.has(m.a)){ calCur=m.a; calKeep(); } } else calOp(m.op,m.a); }
+  if(m.type==="hh-cal"&&typeof m.op==="string"){ if(m.op==="cur"){ if(CALS.some(c=>c.id===m.a)&&!calHide.has(m.a)){ calPick(m.a); } } else calOp(m.op,m.a); }
   else if(m.type==="hh-ready"){ frame.dataset.ready="1"; sendAllToFrame(); postToFrame({type:"hh-sync",mode:syncMode,text:syncText}); hhEnv(); }
   else if(m.type==="hh-save" && typeof m.key==="string" && /^\d{4}-\d{2}-\d{2}$/.test(m.key) && Array.isArray(m.items)){ saveDay(fromKey(m.key),m.items.map(String)); }
   else if(m.type==="hh-memo" && typeof m.key==="string" && /^\d{4}-\d{2}-\d{2}$/.test(m.key) && typeof m.text==="string"){ saveMemo(fromKey(m.key),m.text.slice(0,8000)); }
