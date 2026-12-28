@@ -280,16 +280,17 @@
 .cbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
 .cbar .cbl{font-size:12px;opacity:.75;margin-right:2px}
 .cdot{display:inline-block;width:.62em;height:.62em;border-radius:3px;background:var(--k);margin-right:.35em;flex:none;vertical-align:baseline}
-.ccal{font:inherit;font-size:12px;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:12px;border:1px solid var(--k);border-left-width:6px;background:transparent;color:inherit;cursor:pointer;flex:none}
+.ccal{font:inherit;font-size:12px;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:12px;border:1px dashed rgba(128,128,128,.7);background:transparent;color:inherit;cursor:pointer;flex:none}
 .cch{font:inherit;font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--k);border-left-width:7px;background:transparent;color:inherit;cursor:pointer}
 .cch.on{font-weight:700;background:color-mix(in srgb,var(--k) 32%,transparent)}
 .cset{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
 .cset[hidden]{display:none}
 .cph{display:flex;gap:6px;align-items:center;margin-bottom:8px}.cph b{flex:1;font-size:16px}
 .cr{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.3)}
-.cr label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:15px}
-.cr label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr small{opacity:.75;flex:none}
-.cr input{width:20px;height:20px;flex:none}
+.cgo{flex:1;min-width:0;display:flex;align-items:center;gap:6px;cursor:pointer;font:inherit;font-size:16px;text-align:left;padding:9px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:inherit}
+.cgo:hover{background:rgba(128,128,128,.18)}.cgo.on{border-color:currentColor;font-weight:700;background:rgba(128,128,128,.22)}
+.cgo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.cr small{opacity:.8;flex:none;font-weight:400}
+#calBtn,#mCal{flex:none;max-width:13em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cpb{font:inherit;font-size:13px;padding:5px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:transparent;color:inherit;cursor:pointer;flex:none}
 .cpb.main{background:#1b7338;border-color:#1b7338;color:#fff}.cpb.del{border-color:#c4483a}
 .cre{padding:8px 0;border-bottom:1px solid rgba(128,128,128,.3);display:flex;flex-direction:column;gap:8px}
@@ -426,7 +427,7 @@
   <div class="syncrow"><span id="syncLine" class="sync wait">● 연결 중…</span><button class="btn" id="mSearch" type="button">🔍 검색</button><button class="btn" id="mCal" type="button">📁 달력</button><button class="btn" id="mYear" type="button">📆 1년</button><button class="btn" id="addApp" type="button" hidden>📲 앱으로 추가</button><button class="btn" id="toDesk">데스크탑 화면</button></div>
 </header>
 <div class="wrap">
-<div id="calSheet" hidden role="dialog" aria-modal="true" aria-label="달력 나누기"><div id="calCard"></div></div>
+<div id="calSheet" hidden role="dialog" aria-modal="true" aria-label="달력 고르기"><div id="calCard"></div></div>
 <div id="yrView" hidden>
   <div class="yrh"><button class="btn" id="yrPrev" type="button" aria-label="이전 해">◀</button><b id="yrTitle"></b><button class="btn" id="yrNext" type="button" aria-label="다음 해">▶</button><button class="btn" id="yrClose" type="button">닫기</button></div>
   <div id="yrList"></div>
@@ -1323,31 +1324,29 @@ const HH_COLORS=[{e:"🔴",c:"#e5484d",tc:"#e03131",n:"빨강"},{e:"🟠",c:"#f7
 /* 달력 나누기: 일정 끝에 보이지 않는 표시(달력 번호)를 붙여 어느 달력의 일정인지 구분합니다. 표시가 없으면 기본 달력입니다. */
 const CAL_TAG=/\s*\u2063@([a-z0-9]{1,8})$/;
 const CAL_COLORS=["#8fa3b8","#4dabf7","#51cf66","#ffa94d","#ff8787","#da77f2","#ffd43b","#38d9a9"];
-let CALS=[{id:"",n:"기본 달력",c:CAL_COLORS[0]}], calCur="", calHide=new Set(), calCnt={}, calEd=null;
+let CALS=[{id:"",n:"기본 달력",c:CAL_COLORS[0]}], calCur="", calCnt={}, calEd=null;
 const calRaw=x=>{ const m=String(x).match(CAL_TAG); return m?m[1]:""; }, noTag=x=>String(x).replace(CAL_TAG,"");
-const calGet=id=>CALS.find(c=>c.id===id)||CALS[0], calVis=x=>!calHide.has(calRaw(x)), calShown=()=>CALS.filter(c=>!calHide.has(c.id));
+const calGet=id=>CALS.find(c=>c.id===id)||CALS[0], calIn=(x,id)=>{ const r=calRaw(x); return r===id||(!id&&!CALS.some(c=>c.id===r)); }, calVis=x=>calIn(x,calCur);   // 고른 달력 하나만 보입니다
 function splitItem(x){ let s=String(x); const cal=calRaw(s); if(cal) s=noTag(s); const dn=/^✔/.test(s); s=s.replace(/^✔\s*/,""); const ci=HH_COLORS.findIndex(o=>s.startsWith(o.e)); if(ci>=0) s=s.slice(HH_COLORS[ci].e.length).trim(); return {dn,ci,t:s,cal}; }
 function joinItem(o){ return (o.dn?"✔ ":"")+(o.ci>=0?HH_COLORS[o.ci].e+" ":"")+o.t+(o.cal?"\u2063@"+o.cal:""); }
-const calDot=x=>{ if(CALS.length<2) return ""; const c=calGet(calRaw(x)); return `<i class="cdot" style="--k:${c.c}" title="${esc(c.n)}"></i>`; };
-function calBtnHTML(i,x){ if(CALS.length<2) return ""; const c=calGet(calRaw(x)); return `<button type="button" class="ccal" data-cv="${i}" style="--k:${c.c}" title="다른 달력으로 옮기기" aria-label="${i+1}번 일정의 달력: ${esc(c.n)}. 누르면 바꿉니다">${esc(c.n)}</button>`; }
-function calPalHTML(i,x){ if(CALS.length<2) return ""; const id=calGet(calRaw(x)).id; return `<div class="pal cpal" hidden data-cp="${i}" role="group" aria-label="${i+1}번 일정을 넣을 달력">`+calShown().map(c=>`<button type="button" class="cch${c.id===id?" on":""}" data-cset="${i}:${c.id}" style="--k:${c.c}">${esc(c.n)}</button>`).join("")+`</div>`; }
+function calBtnHTML(i,x){ return CALS.length<2?"":`<button type="button" class="ccal" data-cv="${i}" title="이 일정을 다른 달력으로 옮기기" aria-label="${i+1}번 일정을 다른 달력으로 옮기기">📁 옮기기</button>`; }
+function calPalHTML(i,x){ return CALS.length<2?"":`<div class="pal cpal" hidden data-cp="${i}" role="group" aria-label="${i+1}번 일정을 옮길 달력">`+CALS.filter(c=>c.id!==calCur).map(c=>`<button type="button" class="cch" data-cset="${i}:${c.id}" style="--k:${c.c}">${esc(c.n)}</button>`).join("")+`</div>`; }
 function calPanel(box){
-  const f=document.activeElement, keepId=f&&box.contains(f)?f.id:"", ad=box.querySelector("#calNew"), adv=ad?ad.value:"", many=CALS.length>1;
-  box.innerHTML=`<div class="cph"><b>📁 달력 나누기</b>${calHide.size?`<button type="button" class="cpb" data-call="1">모두 보기</button>`:""}<button type="button" class="cpb" data-cclose="1">닫기</button></div>`
+  const f=document.activeElement, keepId=f&&box.contains(f)?f.id:"", ad=box.querySelector("#calNew"), adv=ad?ad.value:"";
+  box.innerHTML=`<div class="cph"><b>📁 달력 고르기</b><button type="button" class="cpb" data-cclose="1">닫기</button></div>`
   +CALS.map(c=>calEd===c.id?`<div class="cre"><input type="text" id="calNm" maxlength="20" value="${esc(c.n)}" aria-label="달력 이름"><span class="ccs">${CAL_COLORS.map(k=>`<button type="button" class="ck2${k===c.c?" on":""}" data-ccol="${k}" style="--k:${k}" aria-label="달력 색"></button>`).join("")}</span><span class="crb"><button type="button" class="cpb main" data-csave="${c.id}">저장</button><button type="button" class="cpb" data-cx="1">취소</button>${c.id?`<button type="button" class="cpb del" data-cdel="${c.id}">달력 삭제</button>`:""}</span></div>`
-   :`<div class="cr"><label><input type="checkbox" data-cs="${c.id}" ${calHide.has(c.id)?"":"checked"}><i class="cdot" style="--k:${c.c}"></i><span>${esc(c.n)}</span><small>${calCnt[c.id]||0}건</small></label>${many?`<button type="button" class="cpb" data-co="${c.id}">이것만</button>`:""}<button type="button" class="cpb" data-ce="${c.id}">고치기</button></div>`).join("")
+   :`<div class="cr"><button type="button" class="cgo${c.id===calCur?" on":""}" data-co="${c.id}" aria-pressed="${c.id===calCur}"><i class="cdot" style="--k:${c.c}"></i><span>${esc(c.n)}</span><small>${c.id===calCur?"보는 중 · ":""}${calCnt[c.id]||0}건</small></button><button type="button" class="cpb" data-ce="${c.id}">고치기</button></div>`).join("")
   +`<div class="cadd"><input type="text" id="calNew" maxlength="20" placeholder="새 달력 이름 (예: 학교행사)" aria-label="새 달력 이름"><button type="button" class="cpb main" data-cadd="1">＋ 만들기</button></div>`
-  +(many?`<label class="ccur">새 일정을 넣을 달력 <select id="calSel">${calShown().map(c=>`<option value="${c.id}"${c.id===calCur?" selected":""}>${esc(c.n)}</option>`).join("")}</select></label>`:"")
-  +`<div class="cpt">체크를 끄면 그 달력의 일정이 화면에서만 숨겨지고 지워지지는 않습니다.</div>`;
+  +`<div class="cpt">달력마다 일정과 메모가 따로 저장됩니다. 이름을 누르면 그 달력으로 바뀝니다.</div>`;
   const n=box.querySelector("#calNew"); if(adv) n.value=adv; if(keepId){ const e=box.querySelector("#"+keepId); e&&e.focus(); }
 }
 function calBind(box,op,close){
   let col=""; const go=(o,x)=>{ calEd=null; op(o,x); };
-  const add=()=>{ const i=box.querySelector("#calNew"), v=i.value.trim(); if(!v){ toast("달력 이름을 적어 주세요"); i.focus(); return; } if(CALS.some(c=>c.n===v)){ toast("같은 이름의 달력이 있습니다"); return; } if(CALS.length>=20){ toast("달력은 20개까지 만들 수 있습니다"); return; } i.value=""; go("add",v); };
+  const add=()=>{ const i=box.querySelector("#calNew"), v=i.value.trim(); if(!v){ toast("달력 이름을 적어 주세요"); i.focus(); return; } if(CALS.some(c=>c.n===v)){ toast("같은 이름의 달력이 있습니다"); return; } if(CALS.length>=20){ toast("달력은 20개까지 만들 수 있습니다"); return; } i.value=""; go("add",v); close(); };
   const save=id=>{ const v=box.querySelector("#calNm").value.trim(); if(!v){ toast("달력 이름을 적어 주세요"); return; } if(CALS.some(c=>c.id!==id&&c.n===v)){ toast("같은 이름의 달력이 있습니다"); return; } const c=col||calGet(id).c; calEd=null; col=""; go("set",{id,n:v,c}); };
   box.addEventListener("click",e=>{
     const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
-    if(d.cclose) close(); else if(d.call) go("all"); else if("co" in d) go("only",d.co);
+    if(d.cclose) close(); else if("co" in d){ go("cur",d.co); close(); }
     else if("ce" in d){ calEd=d.ce; col=""; calPanel(box); const i=box.querySelector("#calNm"); i&&i.focus(); }
     else if(d.cx){ calEd=null; calPanel(box); }
     else if(d.ccol){ col=d.ccol; box.querySelectorAll("[data-ccol]").forEach(x=>x.classList.toggle("on",x===b)); }
@@ -1355,7 +1354,6 @@ function calBind(box,op,close){
     else if(d.cdel){ if(confirm(`「${calGet(d.cdel).n}」 달력을 삭제할까요?\n\n안에 있던 일정은 지워지지 않고 「${CALS[0].n}」으로 옮겨집니다.`)){ calEd=null; go("del",d.cdel); } }
     else if(d.cadd) add();
   });
-  box.addEventListener("change",e=>{ const t=e.target; if("cs" in t.dataset){ if(!t.checked&&calShown().length<2){ t.checked=true; toast("달력 하나는 켜 두어야 합니다"); return; } go("show",{id:t.dataset.cs,on:t.checked}); } else if(t.id==="calSel") go("cur",t.value); });
   box.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; if(e.target.id==="calNew"){ e.preventDefault(); add(); } else if(e.target.id==="calNm"){ e.preventDefault(); save(calEd); } });
 }
 const TM_RE=/^(\d{1,2}):([0-5]\d)(?:\s*[~\-]\s*(\d{1,2}):([0-5]\d))?\s*/;
@@ -1447,24 +1445,18 @@ function timeRow(ta,bar){
   row.addEventListener("focusin",()=>{ if(!ta.value.trim()) ln=0; lab.textContent=(ln+1)+"번"; });
   show(); ta._tshow=()=>{ ln=0; show(); };
 }
-function calRow(ta,bar,st){
-  const row=document.createElement("div"); row.className="cset"; bar.insertBefore(row,bar.firstChild);
-  const show=()=>{ row.hidden=CALS.length<2; if(row.hidden){ row.innerHTML=""; return; } const id=calGet(st.calAt()).id, k=id+"|"+calShown().map(c=>c.id+c.n+c.c).join("|"); if(row._k===k) return; row._k=k; row.innerHTML=`<span class="cbl">📁 달력</span>`+calShown().map(c=>`<button type="button" class="cch${c.id===id?" on":""}" data-ck="${c.id}" aria-pressed="${c.id===id}" style="--k:${c.c}">${esc(c.n)}</button>`).join(""); };
-  row.addEventListener("click",e=>{ const b=e.target.closest("[data-ck]"); if(!b) return; st.setCal(b.dataset.ck); calPick(b.dataset.ck); st.blank(); ta.focus(); ta.dispatchEvent(new Event("input",{bubbles:true})); show(); });
-  ["keyup","click","focus","input"].forEach(ev=>ta.addEventListener(ev,()=>setTimeout(show,0))); ta._calShow=show; show();
-}
 function colorBarFor(ta){
   if(!ta||ta._cbar) return; const st=colorText(ta); if(!st) return;
   const bar=document.createElement("div"); bar.className="cbar"; bar.setAttribute("role","toolbar"); bar.setAttribute("aria-label","커서가 있는 줄의 글자 색");
   bar.innerHTML=`<span class="cbl">글자 색</span>`+HH_COLORS.map((o,j)=>`<button type="button" class="pc" data-ci="${j}" style="--c:${o.c}" title="${o.n}" aria-label="${o.n}"></button>`).join("")+`<button type="button" class="pc none" data-ci="-1" title="색 없음" aria-label="색 없음">없음</button>`;
   const keep=e=>{ if(!e.target.closest(".tset")) e.preventDefault(); }; bar.addEventListener("pointerdown",keep); bar.addEventListener("mousedown",keep);
   bar.addEventListener("click",e=>{ const b=e.target.closest("[data-ci]"); if(!b) return; st.setColor(+b.dataset.ci); ta.focus(); ta.dispatchEvent(new Event("input",{bubbles:true})); });
-  st.wrap.parentNode.insertBefore(bar,st.wrap); ta._cbar=bar; timeRow(ta,bar); calRow(ta,bar,st);
+  st.wrap.parentNode.insertBefore(bar,st.wrap); ta._cbar=bar; timeRow(ta,bar);
 }
 function cbtnHTML(i,ci){ return `<button type="button" class="cbtn${ci<0?" none":""}" data-cl="${i}" style="--c:${ci<0?"transparent":HH_COLORS[ci].c}" title="색 정하기" aria-label="${i+1}번 일정 색 정하기"></button>`; }
 function schCell(d){
   const L=schLines(d), G=gcOf(d); if(!L.length&&!G.length) return "";
-  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}${CALS.length>1?" kc":""}" style="${o.ci>=0?`--c:${HH_COLORS[o.ci].tc};`:""}--k:${calGet(o.cal).c}">${esc(o.t)}</span>`; }).join("")}${G.map(e=>`<span class="chip gc">📅${esc((e[0]?e[0]+" ":"")+e[1])}</span>`).join("")}</span>`;
+  return `<span class="chips">${L.map(x=>{ const o=splitItem(x); return `<span class="chip${o.dn?" done":""}${o.ci>=0?" cl":""}" style="${o.ci>=0?`--c:${HH_COLORS[o.ci].tc};`:""}--k:${calGet(o.cal).c}">${esc(o.t)}</span>`; }).join("")}${G.map(e=>`<span class="chip gc">📅${esc((e[0]?e[0]+" ":"")+e[1])}</span>`).join("")}</span>`;
 }
 function memoBadge(k){ return String((memos||{})[k]||"").trim()?`<span class="mm" data-memo title="메모 보기">📝메모</span>`:""; }
 function memoBadgeSync(k){ const c=document.querySelector(`#cal .day[data-k="${k}"]`); if(!c) return; const has=!!String(memos[k]||"").trim(), b=c.querySelector(".mm"); if(has&&!b){ const t=c.querySelector(".top"); if(t) t.insertAdjacentHTML("afterend",memoBadge(k)); } else if(!has&&b) b.remove(); }
@@ -1488,7 +1480,7 @@ function chkRender(box,ta,d,onChange,keepOpen){
     chkRender(box,ta,d,onChange,true); const f=box.querySelector(`input[data-i="${i}"]`); f&&f.focus();
   });
   box.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ const p=box.querySelector(`[data-cp="${b.dataset.cv}"]`), open=p.hidden; box.querySelectorAll(".pal").forEach(x=>x.hidden=true); p.hidden=!open; });
-  box.querySelectorAll("[data-cset]").forEach(b=>b.onclick=()=>{ const [i,id]=b.dataset.cset.split(":"), a=schLines(d); if(!a[+i]) return; const o=splitItem(a[+i]); o.cal=id; a[+i]=joinItem(o); const text=a.map((x,j)=>`${j+1}. ${x}`).join("\n"); setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange(); toast("「"+calGet(id).n+"」으로 옮겼습니다"); chkRender(box,ta,d,onChange,true); });
+  box.querySelectorAll("[data-cset]").forEach(b=>b.onclick=()=>{ const [i,id]=b.dataset.cset.split(":"), a=schLines(d); if(!a[+i]) return; const o=splitItem(a[+i]); o.cal=id; a[+i]=joinItem(o); const text=a.map((x,j)=>`${j+1}. ${x}`).join("\n"); setSch(d,text); ta.value=text; flushSave(keyOf(d)); { const L=a.filter((x,j)=>j!==+i).map((x,j)=>`${j+1}. ${x}`).join("\n"); if(L) schedules[keyOf(d)]=L; else delete schedules[keyOf(d)]; ta.value=L; } refreshCell(d); onChange&&onChange(); toast("「"+calGet(id).n+"」으로 옮겼습니다"); chkRender(box,ta,d,onChange,true); });
   box.querySelectorAll("[data-tm]").forEach(b=>b.onclick=()=>tpToggle(box,b.dataset.tm));
   const tpSave=(p,ok)=>{ const a=tpApply(p,ok,schLines(d)); if(!a) return; const text=a.map((x,j)=>`${j+1}. ${x}`).join("\n"); setSch(d,text); ta.value=text; refreshCell(d); onChange&&onChange(); chkRender(box,ta,d,onChange,true); };
   box.querySelectorAll("[data-tok]").forEach(b=>b.onclick=()=>tpSave(b.closest(".tpn"),b.dataset.tok==="1"));
@@ -1793,12 +1785,12 @@ function bindRich(box,rerender){ const b=box.querySelector("[data-ri-more]"); if
 const PARENT = (window.parent && window.parent!==window) ? window.parent : null;
 const saveTimers = {}, pendingKeys = new Set();
 var memos = {}, memoTimers = {}, memoPending = new Set();
-function memoFlush(k){ clearTimeout(memoTimers[k]); delete memoTimers[k]; memoPending.delete(k); if(PARENT) PARENT.postMessage({type:"hh-memo",key:k,text:String(memos[k]||"")},"*"); else store.set("m_memos",memos); }
+function memoFlush(k){ clearTimeout(memoTimers[k]); delete memoTimers[k]; memoPending.delete(k); if(PARENT) PARENT.postMessage({type:"hh-memo",key:k,text:String(memos[k]||""),cal:calCur},"*"); else store.set("m_memos",memos); }
 function memoPost(k){ memoBadgeSync(k); memoPending.add(k); clearTimeout(memoTimers[k]); memoTimers[k]=setTimeout(()=>memoFlush(k),600); }
 function itemsOfKey(k){ return String(schedules[k]||"").split("\n").map(x=>x.replace(/^\s*(?:\d{1,2}\s*[.)]\s*|[▶▸·\-•*]\s*)/,"").trim()).filter(Boolean); }
 function flushSave(k){
   clearTimeout(saveTimers[k]); delete saveTimers[k]; pendingKeys.delete(k);
-  if(PARENT) PARENT.postMessage({type:"hh-save",key:k,items:itemsOfKey(k)},"*");
+  if(PARENT) PARENT.postMessage({type:"hh-save",key:k,items:itemsOfKey(k),cal:calCur},"*");
   else store.set("m_schedules",schedules);
 }
 function postSave(k){ pendingKeys.add(k); clearTimeout(saveTimers[k]); saveTimers[k]=setTimeout(()=>flushSave(k),500); }
@@ -1821,14 +1813,15 @@ window.addEventListener("message",e=>{
     gcEv=m.gcal&&typeof m.gcal==="object"?m.gcal:{};
     schedules=next; applyRemote(); gcPaint();
   } else if(m.type==="hh-cals"&&Array.isArray(m.list)&&m.list.length){
-    CALS=m.list; calCur=String(m.cur||""); calHide=new Set(m.hide||[]); calCnt=m.cnt||{};
-    $("mCal").textContent=calHide.size?`📁 달력 ${calShown().length}/${CALS.length}`:"📁 달력"; if(!$("calSheet").hidden&&calEd===null) calPanel($("calCard")); ["pSch","schDay"].forEach(i=>{ const t=$(i); t&&t._calShow&&t._calShow(); });
+    const c=String(m.cur||""); if(c!==calCur) calFlush();   // 달력이 바뀌기 전에 쓰던 것을 먼저 저장
+    CALS=m.list; calCur=c; calCnt=m.cnt||{};
+    $("mCal").textContent="📁 "+(CALS.length>1?calGet(calCur).n:"달력"); if(!$("calSheet").hidden&&calEd===null) calPanel($("calCard"));
   } else if(m.type==="hh-sync"){
     const el=$("syncLine"); el.className="sync "+(m.mode||"wait"); el.textContent="● "+String(m.text||"");
   }
 });
-function calPick(id){ calCur=id; if(PARENT) PARENT.postMessage({type:"hh-cal",op:"cur",a:id},"*"); }
-function calOp(op,a){ if(!PARENT) return; const f=document.activeElement; if(f&&(f.tagName==="TEXTAREA"||f.closest(".tset"))) f.blur(); document.querySelectorAll(".tpn").forEach(x=>x.hidden=true); [...pendingKeys].forEach(flushSave); PARENT.postMessage({type:"hh-cal",op,a},"*"); }
+function calFlush(){ const f=document.activeElement; if(f&&(f.tagName==="TEXTAREA"||f.closest(".tset"))) f.blur(); document.querySelectorAll(".tpn").forEach(x=>x.hidden=true); [...pendingKeys].forEach(flushSave); [...memoPending].forEach(memoFlush); }
+function calOp(op,a){ if(!PARENT) return; calFlush(); PARENT.postMessage({type:"hh-cal",op,a},"*"); }
 function calSheet(o){ calEd=null; $("calSheet").hidden=!o; document.body.classList.toggle("srch-open",o); if(o) calPanel($("calCard")); }
 $("mCal").onclick=()=>calSheet(true); $("calSheet").addEventListener("click",e=>{ if(e.target.id==="calSheet") calSheet(false); });
 calBind($("calCard"),calOp,()=>{ calSheet(false); $("mCal").focus(); });
